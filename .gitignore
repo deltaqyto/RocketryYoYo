@@ -1,3 +1,26 @@
-build
+# Build output
+build/
+*.bin
+*.elf
+*.map
+*.hex
+
+# CubeMX scratch
 mx.scratch
-!.settings
+
+# IDE
+.settings/
+.project
+.cproject
+*.launch
+
+# Clangd / compile commands (generated)
+compile_commands.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+temp-files/
+.mxproject
+mx.ioc
