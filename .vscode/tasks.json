@@ -2,6 +2,18 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "CMake Build",
+            "type": "cmake",
+            "command": "build",
+            "targets": [
+                "all"
+            ],
+            "group": "build",
+            "problemMatcher": [
+                "$gcc"
+            ]
+        },
+        {
             "label": "Flash DFU",
             "type": "shell",
             "command": "dfu-util",
@@ -9,9 +21,11 @@
                 "-d", "0483:df11",
                 "-a", "0",
                 "-s", "0x08000000:leave",
-                "-D", "${workspaceFolder}\\build\\Release\\${workspaceFolderBasename}.bin"
+                "-D", "${command:cmake.buildDirectory}\\${workspaceFolderBasename}.bin"
             ],
+            "dependsOn": "CMake Build",
             "group": "build",
+            "problemMatcher": [],
             "presentation": {
                 "reveal": "always",
                 "panel": "shared"
