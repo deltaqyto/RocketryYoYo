@@ -9,6 +9,7 @@
 #include "led.h"
 
 #include "main.h"
+#include "timer.h"
 
 namespace {
 
@@ -85,12 +86,7 @@ namespace {
     void config_timer() {
         __HAL_RCC_TIM4_CLK_ENABLE();
 
-        // TIM4 is on APB1. Whenever the APB1 prescaler is not 1 the timer clock runs at twice PCLK1 - derived at runtime so a clock change cannot silently shift the PWM frequency.
-        // Applied by claude.
-        uint32_t timer_clk = HAL_RCC_GetPCLK1Freq();
-        if ((RCC->CFGR & RCC_CFGR_PPRE1) != 0U) {
-            timer_clk *= 2U;
-        }
+        const uint32_t timer_clk = timer::clockHz(TIM4);
 
         // Find the smallest prescaler that brings one frame inside 16 bits
         const uint32_t ticks = timer_clk / kFrameHz;

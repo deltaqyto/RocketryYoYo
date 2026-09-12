@@ -5,6 +5,7 @@
 #include "clock.h"
 
 #include "main.h"
+#include "timer.h"
 
 namespace {
 
@@ -24,12 +25,7 @@ namespace {
 bool clock::init() {
     __HAL_RCC_TIM5_CLK_ENABLE();
 
-    // TIM5 is on APB1. Whenever the APB1 prescaler is not 1 the timer clock runs at twice PCLK1
-    // Applied by claude.
-    uint32_t timer_clk = HAL_RCC_GetPCLK1Freq();
-    if ((RCC->CFGR & RCC_CFGR_PPRE1) != 0U) {
-        timer_clk *= 2U;
-    }
+    const uint32_t timer_clk = timer::clockHz(TIM5);
 
     // The tick rate has to divide the timer clock exactly, since fractions are unrepresentable
     if (timer_clk == 0U || (timer_clk % kTickHz) != 0U) {

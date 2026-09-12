@@ -64,12 +64,6 @@ namespace {
         return false;
     }
 
-    /// HAL counts in whole milliseconds
-    uint32_t timeout_ms(uint32_t timeout_us) {
-        const uint32_t ms = (timeout_us + 999U) / 1000U;
-        return (ms != 0U) ? ms : 1U;
-    }
-
     /// Determine if device failed to ACK and narrow error to no-response
     DeviceStatus transfer_error(I2C_HandleTypeDef* handle) {
         return (HAL_I2C_GetError(handle) & HAL_I2C_ERROR_AF) ? DeviceStatus::kNoResponse : DeviceStatus::kBusError;
@@ -155,7 +149,7 @@ bool i2c::ready(Bus bus) {
     return lines_free(h);
 }
 
-DeviceStatus i2c::transmit(Bus bus, uint8_t address, const uint8_t* data, uint16_t length, uint32_t timeout_us) {
+DeviceStatus i2c::transmit(Bus bus, uint8_t address, const uint8_t* data, uint16_t length, uint32_t timeout_ms) {
     I2C_HandleTypeDef* h = handle(bus);
 
     if (h == nullptr) {
@@ -167,14 +161,14 @@ DeviceStatus i2c::transmit(Bus bus, uint8_t address, const uint8_t* data, uint16
     }
 
     // The HAL writes nothing through its buffer pointer on a transmit
-    if (HAL_I2C_Master_Transmit(h, (uint16_t)(address << 1), const_cast<uint8_t*>(data), length, timeout_ms(timeout_us)) != HAL_OK) {
+    if (HAL_I2C_Master_Transmit(h, (uint16_t)(address << 1), const_cast<uint8_t*>(data), length, timeout_ms) != HAL_OK) {
         return transfer_error(h);
     }
 
     return DeviceStatus::kOk;
 }
 
-DeviceStatus i2c::receive(Bus bus, uint8_t address, uint8_t* data, uint16_t length, uint32_t timeout_us) {
+DeviceStatus i2c::receive(Bus bus, uint8_t address, uint8_t* data, uint16_t length, uint32_t timeout_ms) {
     I2C_HandleTypeDef* h = handle(bus);
 
     if (h == nullptr) {
@@ -185,7 +179,7 @@ DeviceStatus i2c::receive(Bus bus, uint8_t address, uint8_t* data, uint16_t leng
         return DeviceStatus::kBusError;
     }
 
-    if (HAL_I2C_Master_Receive(h, (uint16_t)(address << 1), data, length, timeout_ms(timeout_us)) != HAL_OK) {
+    if (HAL_I2C_Master_Receive(h, (uint16_t)(address << 1), data, length, timeout_ms) != HAL_OK) {
         return transfer_error(h);
     }
 

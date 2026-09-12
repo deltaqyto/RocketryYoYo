@@ -13,8 +13,8 @@
 
 namespace i2c {
 
-    /// Default transfer timeout. Covers a 32 byte transfer at 100 kHz. Rounded up to whole milliseconds when applied
-    inline constexpr uint32_t kTransferTimeoutUs = 4000;
+    /// Default transfer timeout. Covers a 32 byte transfer at 100 kHz
+    inline constexpr uint32_t kTransferTimeoutMs = 4;
 
     enum class Bus : uint8_t {
         k1,
@@ -35,10 +35,10 @@ namespace i2c {
     bool ready(Bus bus);
 
     /// Blocking write to a 7 bit address. kNoResponse if nothing acknowledged, kBusError if the lines were not free or the transfer broke down
-    DeviceStatus transmit(Bus bus, uint8_t address, const uint8_t* data, uint16_t length, uint32_t timeout_us = kTransferTimeoutUs);
+    DeviceStatus transmit(Bus bus, uint8_t address, const uint8_t* data, uint16_t length, uint32_t timeout_ms = kTransferTimeoutMs);
 
     /// Blocking read from a 7 bit address, as transmit()
-    DeviceStatus receive(Bus bus, uint8_t address, uint8_t* data, uint16_t length, uint32_t timeout_us = kTransferTimeoutUs);
+    DeviceStatus receive(Bus bus, uint8_t address, uint8_t* data, uint16_t length, uint32_t timeout_ms = kTransferTimeoutMs);
 
     /// Manually clear the bus. Return false if it failed to clear
     bool recover(Bus bus);
