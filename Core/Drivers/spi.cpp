@@ -25,8 +25,15 @@ namespace {
 
     bool g_up[kBusCount] = {};
 
-    /// Which device each bus is configured for
-    const spi::Device* g_owner[kBusCount] = {};
+    struct BusConfig {
+        uint32_t polarity;
+        uint32_t phase;
+        uint32_t prescaler;
+        bool valid;
+    };
+
+    /// Current configuration per bus
+    BusConfig g_config[kBusCount] = {};
 
     uint32_t index_of(spi::Bus bus) {
         return (uint32_t)bus;
@@ -113,7 +120,7 @@ bool spi::initBus(Bus bus) {
     g_up[slot] = false;
 
     // Wipe the config map since the bus comes up un-set
-    g_owner[slot] = nullptr;
+    g_config[slot] = {};
 
     // Make sure MX_SPI*_Init() actually ran and set up the bus handle
     // HAL_SPI_DeInit() null checks the handle but not the instance inside it, so it would fault
@@ -246,26 +253,31 @@ bool spi::Device::configure() const {
         return false;
     }
 
-    if (g_owner[slot] == this) {
-        return true;
-    }
-
     const uint32_t index = prescaler_index(bus_clock_hz(bus_), clock_hz_);
 
     if (index >= kPrescalerCount) {
         return false;
     }
 
-    // Rewriting through the handle to avoid needing to duplicate cubemx config
-    handle->Init.CLKPolarity = polarity_of(mode_);
-    handle->Init.CLKPhase = phase_of(mode_);
-    handle->Init.BaudRatePrescaler = kPrescalers[index];
+    const BusConfig wanted = {polarity_of(mode_), phase_of(mode_), kPrescalers[index], true};
+    const BusConfig& live = g_config[slot];
 
+    // Skip if the bus is already configured properly
+    if (live.valid && live.polarity == wanted.polarity && live.phase == wanted.phase && live.prescaler == wanted.prescaler) {
+        return true;
+    }
+
+    // Rewriting through the handle to avoid needing to duplicate cubemx config
+    handle->Init.CLKPolarity = wanted.polarity;
+    handle->Init.CLKPhase = wanted.phase;
+    handle->Init.BaudRatePrescaler = wanted.prescaler;
+
+    // Mark the bus as unconfigured if it fails init
     if (HAL_SPI_Init(handle) != HAL_OK) {
-        g_owner[slot] = nullptr;
+        g_config[slot] = {};
         return false;
     }
 
-    g_owner[slot] = this;
+    g_config[slot] = wanted;
     return true;
 }

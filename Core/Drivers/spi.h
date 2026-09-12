@@ -13,8 +13,8 @@
 
 namespace spi {
 
-    /// Reasonable upper bound on an spi transfer
-    inline constexpr uint32_t kTransferTimeoutMs = 1;
+    /// ms to wait before declaring a bus fault
+    inline constexpr uint32_t kTransferTimeoutMs = 10;
 
     enum class Bus : uint8_t {
         k1,
