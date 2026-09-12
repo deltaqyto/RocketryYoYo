@@ -13,8 +13,8 @@
 
 namespace {
 
-    constexpr uint32_t kPins[] = {GPIO_PIN_13, GPIO_PIN_14, GPIO_PIN_15};
-    constexpr uint32_t kAll = GPIO_PIN_13 | GPIO_PIN_14 | GPIO_PIN_15;
+    constexpr uint32_t kPins[] = {LED_R_Pin, LED_G_Pin, LED_B_Pin};
+    constexpr uint32_t kAll = LED_R_Pin | LED_G_Pin | LED_B_Pin;
 
     constexpr uint32_t kFrameHz = 120;
 

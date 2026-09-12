@@ -59,8 +59,60 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
-#define Boot1_Pin GPIO_PIN_2
-#define Boot1_GPIO_Port GPIOB
+#define LED_R_Pin GPIO_PIN_13
+#define LED_R_GPIO_Port GPIOC
+#define LED_G_Pin GPIO_PIN_14
+#define LED_G_GPIO_Port GPIOC
+#define LED_B_Pin GPIO_PIN_15
+#define LED_B_GPIO_Port GPIOC
+#define Current_Sense_Pin GPIO_PIN_0
+#define Current_Sense_GPIO_Port GPIOC
+#define Pyro_A_Pin GPIO_PIN_2
+#define Pyro_A_GPIO_Port GPIOC
+#define Pyro_Sense_A_Pin GPIO_PIN_3
+#define Pyro_Sense_A_GPIO_Port GPIOC
+#define Pyro_B_Pin GPIO_PIN_1
+#define Pyro_B_GPIO_Port GPIOA
+#define Pyro_Sense_B_Pin GPIO_PIN_2
+#define Pyro_Sense_B_GPIO_Port GPIOA
+#define Flash_Select_Pin GPIO_PIN_3
+#define Flash_Select_GPIO_Port GPIOA
+#define GPS_PPS_Pin GPIO_PIN_4
+#define GPS_PPS_GPIO_Port GPIOA
+#define Voltage_Sense_Pin GPIO_PIN_4
+#define Voltage_Sense_GPIO_Port GPIOC
+#define Potentiometer_Pin GPIO_PIN_5
+#define Potentiometer_GPIO_Port GPIOC
+#define Pyro_D_Pin GPIO_PIN_12
+#define Pyro_D_GPIO_Port GPIOB
+#define Pyro_Sense_D_Pin GPIO_PIN_13
+#define Pyro_Sense_D_GPIO_Port GPIOB
+#define Pyro_C_Pin GPIO_PIN_14
+#define Pyro_C_GPIO_Port GPIOB
+#define Servo_PWM_Pin GPIO_PIN_15
+#define Servo_PWM_GPIO_Port GPIOB
+#define SD_select_Pin GPIO_PIN_6
+#define SD_select_GPIO_Port GPIOC
+#define IMU_INT_Pin GPIO_PIN_7
+#define IMU_INT_GPIO_Port GPIOC
+#define Pyro_Sense_C_Pin GPIO_PIN_8
+#define Pyro_Sense_C_GPIO_Port GPIOC
+#define Servo_Enable_Pin GPIO_PIN_9
+#define Servo_Enable_GPIO_Port GPIOA
+#define IMU_Select_Pin GPIO_PIN_10
+#define IMU_Select_GPIO_Port GPIOA
+#define IMU_INT2_Pin GPIO_PIN_13
+#define IMU_INT2_GPIO_Port GPIOA
+#define Mag_Select_Pin GPIO_PIN_14
+#define Mag_Select_GPIO_Port GPIOA
+#define Mag_INT_Pin GPIO_PIN_15
+#define Mag_INT_GPIO_Port GPIOA
+#define Radio_INT_Pin GPIO_PIN_4
+#define Radio_INT_GPIO_Port GPIOB
+#define Radio_CE_Pin GPIO_PIN_5
+#define Radio_CE_GPIO_Port GPIOB
+#define Radio_Select_Pin GPIO_PIN_9
+#define Radio_Select_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
 
