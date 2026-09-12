@@ -77,7 +77,7 @@ bool Barometer::attach(i2c::Bus bus, Address address) {
 
     // Cannot process delays without a clock
     if (!clock::ready()) {
-        status_ = DeviceStatus::kNotAttached;
+        status_ = DeviceStatus::kClockStopped;
         return false;
     }
 
@@ -244,9 +244,9 @@ bool Barometer::readProm() {
         prom_[word] = (uint16_t)((raw[0] << 8) | raw[1]);
     }
 
-    // Catch all 0 or all 1 cases as a bad sensor response/hardware issue
+    // An unchanging byte is what both an empty bus and a part holding the line read as, rather than a part that answered badly
     if (prom_[1] == 0 || prom_[1] == 0xFFFF) {
-        status_ = DeviceStatus::kSelfTestFailed;
+        status_ = DeviceStatus::kNoResponse;
         return false;
     }
 
