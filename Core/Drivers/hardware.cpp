@@ -8,6 +8,7 @@
 #include "i2c.h"
 #include "led.h"
 #include "pinmap.h"
+#include "spi.h"
 
 namespace {
 
@@ -24,7 +25,9 @@ bool hardware::startDevices() {
 
     const bool i2c_ok = i2c::init();
 
-    const bool ready = clock_ok && i2c_ok;
+    const bool spi_ok = spi::init();
+
+    const bool ready = clock_ok && i2c_ok && spi_ok;
 
     rgbled::play(ready ? rgbled::Colour::green : rgbled::Colour::red, ready ? rgbled::kSolid : kLedFault);
 
