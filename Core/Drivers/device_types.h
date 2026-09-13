@@ -18,4 +18,5 @@ enum class DeviceStatus : uint8_t {
     kBusError, ///< a transfer to an attached device did not complete
     kStalled, ///< the device is answering, but has stopped producing results
     kTimingLost, ///< a result arrived without a matched timing interrupt
+    kOverrun, ///< the device discarded results before the driver collected them
 };
