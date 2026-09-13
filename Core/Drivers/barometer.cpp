@@ -34,6 +34,9 @@ namespace {
     // No command is answered while the PROM reloads after a reset
     constexpr uint32_t kResetUs = 2800;
 
+    // Sample intervals without a result before conversions count as dead
+    constexpr uint32_t kStallIntervals = 4;
+
     // International barometric formula, over the US Standard Atmosphere 1976 troposphere
     constexpr float kSeaLevelTempK = 288.15f;
     constexpr float kLapseRate = 0.0065f; // K/m
@@ -73,7 +76,6 @@ bool Barometer::attach(i2c::Bus bus, Address address) {
 
     bus_ = bus;
     address_ = address;
-    status_ = DeviceStatus::kOk;
 
     // Cannot process delays without a clock
     if (!clock::ready()) {
@@ -82,6 +84,7 @@ bool Barometer::attach(i2c::Bus bus, Address address) {
     }
 
     if (!sendCommand(kCmdReset)) {
+        status_ = DeviceStatus::kNoResponse;
         return false;
     }
 
@@ -96,17 +99,21 @@ bool Barometer::attach(i2c::Bus bus, Address address) {
     const uint32_t floor_ticks = (uint32_t)((conversion_ticks * (decimation_ + 1u) + decimation_ - 1u) / decimation_);
     const uint32_t requested_ticks = (sample_rate_hz_ != 0) ? (clock::kTicksPerSecond + sample_rate_hz_ / 2u) / sample_rate_hz_ : 0;
     sample_interval_ticks_ = (requested_ticks > floor_ticks) ? requested_ticks : floor_ticks;
+    stall_ticks_ = sample_interval_ticks_ * kStallIntervals;
 
     attached_ = true;
 
     // Draw a temperature sample to prime compensation
     next_sample_ticks_ = clock::ticks64();
-    startConversion(true);
 
-    if (status_ != DeviceStatus::kOk) {
+    if (!startConversion(true)) {
         attached_ = false;
+        status_ = DeviceStatus::kBusError;
         return false;
     }
+
+    last_result_ticks_ = clock::ticks64();
+    status_ = DeviceStatus::kOk;
 
     return true;
 }
@@ -125,7 +132,9 @@ void Barometer::detach() {
     raw_temperature_ = 0;
     conversion_start_ticks_ = 0;
     next_sample_ticks_ = 0;
+    last_result_ticks_ = 0;
     sample_interval_ticks_ = 0;
+    stall_ticks_ = 0;
     decimation_count_ = 0;
 }
 
@@ -138,13 +147,21 @@ void Barometer::update() {
         if (clock::ticks64() >= next_sample_ticks_) {
             // Advance schedule first so failed attempts don't trigger an immediate retry
             advanceSchedule();
-            startConversion(false);
+
+            if (!startConversion(false)) {
+                status_ = DeviceStatus::kBusError;
+            }
         }
 
         return;
     }
 
     if ((clock::ticks64() - conversion_start_ticks_) < conversionTicks(oversampling_)) {
+        // The device still takes commands, so the part has stalled instead of a bus error
+        if ((clock::ticks64() - last_result_ticks_) > stall_ticks_) {
+            status_ = DeviceStatus::kStalled;
+        }
+
         return;
     }
 
@@ -152,6 +169,7 @@ void Barometer::update() {
 
     if (!readAdc(raw)) {
         state_ = State::kIdle;
+        status_ = DeviceStatus::kBusError;
         return;
     }
 
@@ -171,10 +189,17 @@ void Barometer::update() {
     compensate();
     state_ = State::kIdle;
 
+    last_result_ticks_ = clock::ticks64();
+
+    status_ = DeviceStatus::kOk;
+
     decimation_count_++;
     if (decimation_count_ >= decimation_) {
         decimation_count_ = 0;
-        startConversion(true);
+
+        if (!startConversion(true)) {
+            status_ = DeviceStatus::kBusError;
+        }
     }
 }
 
@@ -220,8 +245,7 @@ int32_t Barometer::altitude(Sample sample) const {
 }
 
 bool Barometer::sendCommand(uint8_t command) {
-    status_ = i2c::transmit(bus_, (uint8_t)address_, &command, 1);
-    return status_ == DeviceStatus::kOk;
+    return i2c::transmit(bus_, (uint8_t)address_, &command, 1) == DeviceStatus::kOk;
 }
 
 bool Barometer::readBytes(uint8_t command, uint8_t* data, uint16_t length) {
@@ -229,8 +253,7 @@ bool Barometer::readBytes(uint8_t command, uint8_t* data, uint16_t length) {
         return false;
     }
 
-    status_ = i2c::receive(bus_, (uint8_t)address_, data, length);
-    return status_ == DeviceStatus::kOk;
+    return i2c::receive(bus_, (uint8_t)address_, data, length) == DeviceStatus::kOk;
 }
 
 bool Barometer::readProm() {
@@ -238,6 +261,7 @@ bool Barometer::readProm() {
         uint8_t raw[2] = {};
 
         if (!readBytes((uint8_t)(kCmdPromRead | (word << 1)), raw, sizeof(raw))) {
+            status_ = DeviceStatus::kBusError;
             return false;
         }
 
@@ -279,16 +303,18 @@ void Barometer::advanceSchedule() {
     }
 }
 
-void Barometer::startConversion(bool temperature) {
+bool Barometer::startConversion(bool temperature) {
     const uint8_t base = temperature ? kCmdConvertD2 : kCmdConvertD1;
 
     if (!sendCommand((uint8_t)(base | ((uint8_t)oversampling_ << 1)))) {
         state_ = State::kIdle;
-        return;
+        return false;
     }
 
     conversion_start_ticks_ = clock::ticks64();
     state_ = temperature ? State::kConvertingTemperature : State::kConvertingPressure;
+
+    return true;
 }
 
 // First and second order compensation as described in the datasheet

@@ -60,7 +60,7 @@ public:
     /// Advance the conversion state machine. Call at least twice per conversion time
     void update();
 
-    /// Status of last transfer attempt
+    /// Current driver/device status
     DeviceStatus status() const;
 
     /// Sea level reference for altitude(), in pascals
@@ -102,7 +102,7 @@ private:
     /// Determine when to fire the next sensor read
     void advanceSchedule();
     /// Issue a conversion command (flag to set pressure vs temp mode). `advanceSchedule()` should be called alongside it.
-    void startConversion(bool temperature);
+    bool startConversion(bool temperature);
     void compensate();
 
     uint16_t prom_[8] = {}; // Word 0 is factory data, 1 - 6 is coefficients, 7 is serial code and CRC
@@ -110,6 +110,8 @@ private:
 
     uint64_t conversion_start_ticks_ = 0;
     uint64_t next_sample_ticks_ = 0;
+    uint64_t last_result_ticks_ = 0;
+    uint32_t stall_ticks_ = 0;
 
     uint32_t raw_pressure_ = 0;
     uint32_t raw_temperature_ = 0;

@@ -14,6 +14,8 @@ enum class DeviceStatus : uint8_t {
     kClockStopped, ///< the tick source is not running, so the driver cannot time anything
     kNoResponse, ///< the device did not acknowledge its address
     kWrongDevice, ///< something answered, but it did not identify as the expected part
-    kBusError, ///< the transfer was acknowledged but did not complete
     kSelfTestFailed, ///< the device answered but did not pass startup tests
+    kBusError, ///< a transfer to an attached device did not complete
+    kStalled, ///< the device is answering, but has stopped producing results
+    kTimingLost, ///< a result arrived without a matched timing interrupt
 };
