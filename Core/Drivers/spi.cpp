@@ -35,6 +35,9 @@ namespace {
     /// Current configuration per bus
     BusConfig g_config[kBusCount] = {};
 
+    /// Devices asserting CS holds
+    const spi::Device* g_held[kBusCount] = {};
+
     uint32_t index_of(spi::Bus bus) {
         return (uint32_t)bus;
     }
@@ -122,6 +125,9 @@ bool spi::initBus(Bus bus) {
     // Wipe the config map since the bus comes up un-set
     g_config[slot] = {};
 
+    // Flush any CS holds on the bus
+    g_held[slot] = nullptr;
+
     // Make sure MX_SPI*_Init() actually ran and set up the bus handle
     // HAL_SPI_DeInit() null checks the handle but not the instance inside it, so it would fault
     if (handle->Instance == nullptr) {
@@ -188,33 +194,31 @@ uint32_t spi::Device::clockHz() const {
 
 DeviceStatus spi::Device::transfer(const uint8_t* tx, uint8_t* rx, uint16_t length, uint32_t timeout_ms) const {
     SPI_HandleTypeDef* handle = live_handle(bus_);
+    const DeviceStatus framed = beginFrame();
 
-    if (handle == nullptr || !configure()) {
-        return DeviceStatus::kNotAttached;
+    if (framed != DeviceStatus::kOk) {
+        return framed;
     }
-
-    HAL_GPIO_WritePin(cs_port_, cs_pin_, GPIO_PIN_RESET);
 
     // The HAL reads but does not write through the transmit pointer
     const HAL_StatusTypeDef result = HAL_SPI_TransmitReceive(handle, const_cast<uint8_t*>(tx), rx, length, timeout_ms);
 
-    HAL_GPIO_WritePin(cs_port_, cs_pin_, GPIO_PIN_SET);
+    endFrame();
 
     return completion_status(handle, result);
 }
 
 DeviceStatus spi::Device::write(const uint8_t* data, uint16_t length, uint32_t timeout_ms) const {
     SPI_HandleTypeDef* handle = live_handle(bus_);
+    const DeviceStatus framed = beginFrame();
 
-    if (handle == nullptr || !configure()) {
-        return DeviceStatus::kNotAttached;
+    if (framed != DeviceStatus::kOk) {
+        return framed;
     }
-
-    HAL_GPIO_WritePin(cs_port_, cs_pin_, GPIO_PIN_RESET);
 
     const HAL_StatusTypeDef result = HAL_SPI_Transmit(handle, const_cast<uint8_t*>(data), length, timeout_ms);
 
-    HAL_GPIO_WritePin(cs_port_, cs_pin_, GPIO_PIN_SET);
+    endFrame();
 
     return completion_status(handle, result);
 }
@@ -226,12 +230,11 @@ DeviceStatus spi::Device::read(uint8_t* rx, uint16_t length, uint32_t timeout_ms
 
 DeviceStatus spi::Device::writeThenRead(const uint8_t* tx, uint16_t tx_length, uint8_t* rx, uint16_t rx_length, uint32_t timeout_ms) const {
     SPI_HandleTypeDef* handle = live_handle(bus_);
+    const DeviceStatus framed = beginFrame();
 
-    if (handle == nullptr || !configure()) {
-        return DeviceStatus::kNotAttached;
+    if (framed != DeviceStatus::kOk) {
+        return framed;
     }
-
-    HAL_GPIO_WritePin(cs_port_, cs_pin_, GPIO_PIN_RESET);
 
     HAL_StatusTypeDef result = HAL_SPI_Transmit(handle, const_cast<uint8_t*>(tx), tx_length, timeout_ms);
 
@@ -240,7 +243,58 @@ DeviceStatus spi::Device::writeThenRead(const uint8_t* tx, uint16_t tx_length, u
         result = HAL_SPI_TransmitReceive(handle, rx, rx, rx_length, timeout_ms);
     }
 
+    endFrame();
+
+    return completion_status(handle, result);
+}
+
+bool spi::Device::hold() const {
+    const uint32_t slot = index_of(bus_);
+
+    if (live_handle(bus_) == nullptr || (g_held[slot] != nullptr && g_held[slot] != this)) {
+        return false;
+    }
+
+    g_held[slot] = this;
+    HAL_GPIO_WritePin(cs_port_, cs_pin_, GPIO_PIN_RESET);
+
+    return true;
+}
+
+void spi::Device::release() const {
+    const uint32_t slot = index_of(bus_);
+
+    if (g_held[slot] != this) {
+        return;
+    }
+
+    g_held[slot] = nullptr;
     HAL_GPIO_WritePin(cs_port_, cs_pin_, GPIO_PIN_SET);
+}
+
+DeviceStatus spi::Device::idleClocks(uint16_t length, uint32_t timeout_ms) const {
+    SPI_HandleTypeDef* handle = live_handle(bus_);
+
+    if (handle == nullptr) {
+        return DeviceStatus::kNotAttached;
+    }
+
+    // Idle clocking needs to run while CS isn't being held
+    if (g_held[index_of(bus_)] != nullptr) {
+        return DeviceStatus::kBusError;
+    }
+
+    if (!configure()) {
+        return DeviceStatus::kNotAttached;
+    }
+
+    uint8_t filler = 0xFF;
+    HAL_StatusTypeDef result = HAL_OK;
+
+    // Manually transmit one by one
+    for (uint16_t index = 0; index < length && result == HAL_OK; index++) {
+        result = HAL_SPI_Transmit(handle, &filler, 1, timeout_ms);
+    }
 
     return completion_status(handle, result);
 }
@@ -280,4 +334,35 @@ bool spi::Device::configure() const {
 
     g_config[slot] = wanted;
     return true;
+}
+
+DeviceStatus spi::Device::beginFrame() const {
+    const uint32_t slot = index_of(bus_);
+
+    if (live_handle(bus_) == nullptr) {
+        return DeviceStatus::kNotAttached;
+    }
+
+    // Another device has a CS hold
+    if (g_held[slot] != nullptr && g_held[slot] != this) {
+        return DeviceStatus::kBusError;
+    }
+
+    if (!configure()) {
+        return DeviceStatus::kNotAttached;
+    }
+
+    if (g_held[slot] == nullptr) {
+        HAL_GPIO_WritePin(cs_port_, cs_pin_, GPIO_PIN_RESET);
+    }
+
+    return DeviceStatus::kOk;
+}
+
+void spi::Device::endFrame() const {
+    if (g_held[index_of(bus_)] == this) {
+        return;
+    }
+
+    HAL_GPIO_WritePin(cs_port_, cs_pin_, GPIO_PIN_SET);
 }

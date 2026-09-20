@@ -68,9 +68,24 @@ namespace spi {
         /// Write then read under one transaction, avoids needing to pad a register address out to following burst length
         DeviceStatus writeThenRead(const uint8_t* tx, uint16_t tx_length, uint8_t* rx, uint16_t rx_length, uint32_t timeout_ms = kTransferTimeoutMs) const;
 
+        /// Keep the chip select held down. False if another device holds the bus
+        bool hold() const;
+
+        /// Release the chip select
+        void release() const;
+
+        /// Clock out 0xFF bytes with the chip select left up. Refused while the bus is held
+        DeviceStatus idleClocks(uint16_t length, uint32_t timeout_ms = kTransferTimeoutMs) const;
+
     private:
         /// Reconfigure the bus for use by the device
         bool configure() const;
+
+        /// Configure the bus and drive the chip select down. kBusError if another device holds the bus
+        DeviceStatus beginFrame() const;
+
+        /// Raise the chip select. Left down while this device holds it
+        void endFrame() const;
 
         Bus bus_;
         GPIO_TypeDef* cs_port_;
