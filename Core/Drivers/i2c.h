@@ -40,7 +40,13 @@ namespace i2c {
     /// Blocking read from a 7 bit address, as transmit()
     DeviceStatus receive(Bus bus, uint8_t address, uint8_t* data, uint16_t length, uint32_t timeout_ms = kTransferTimeoutMs);
 
+    /// Write a register address and read it during one transaction. Same errors as transmit()
+    DeviceStatus readRegister(Bus bus, uint8_t address, uint8_t reg, uint8_t* data, uint16_t length, uint32_t timeout_ms = kTransferTimeoutMs);
+
     /// Manually clear the bus. Return false if it failed to clear
     bool recover(Bus bus);
+
+    /// Wrapping count of bus transfers so far
+    uint32_t transfers(Bus bus);
 
 } // namespace i2c

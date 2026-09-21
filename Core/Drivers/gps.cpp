@@ -371,14 +371,10 @@ bool Gps::configure(uint8_t message_class, uint8_t message_id, const uint8_t* pa
 }
 
 bool Gps::readPending(uint16_t& pending) {
-    const uint8_t reg = kRegPending;
     uint8_t bytes[2] = {};
 
-    if (i2c::transmit(bus_, kAddress, &reg, 1) != DeviceStatus::kOk) {
-        return false;
-    }
-
-    if (i2c::receive(bus_, kAddress, bytes, sizeof(bytes)) != DeviceStatus::kOk) {
+    // A STOP after the address sends the pointer back to the stream. Read in one operation
+    if (i2c::readRegister(bus_, kAddress, kRegPending, bytes, sizeof(bytes)) != DeviceStatus::kOk) {
         return false;
     }
 

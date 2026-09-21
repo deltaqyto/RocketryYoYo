@@ -31,6 +31,8 @@ namespace {
 
     bool g_up[kBusCount] = {};
 
+    uint32_t g_transfers[kBusCount] = {};
+
     uint32_t index_of(i2c::Bus bus) {
         return (uint32_t)bus;
     }
@@ -160,6 +162,8 @@ DeviceStatus i2c::transmit(Bus bus, uint8_t address, const uint8_t* data, uint16
         return DeviceStatus::kBusError;
     }
 
+    g_transfers[index_of(bus)]++;
+
     // The HAL writes nothing through its buffer pointer on a transmit
     if (HAL_I2C_Master_Transmit(h, (uint16_t)(address << 1), const_cast<uint8_t*>(data), length, timeout_ms) != HAL_OK) {
         return transfer_error(h);
@@ -179,7 +183,29 @@ DeviceStatus i2c::receive(Bus bus, uint8_t address, uint8_t* data, uint16_t leng
         return DeviceStatus::kBusError;
     }
 
+    g_transfers[index_of(bus)]++;
+
     if (HAL_I2C_Master_Receive(h, (uint16_t)(address << 1), data, length, timeout_ms) != HAL_OK) {
+        return transfer_error(h);
+    }
+
+    return DeviceStatus::kOk;
+}
+
+DeviceStatus i2c::readRegister(Bus bus, uint8_t address, uint8_t reg, uint8_t* data, uint16_t length, uint32_t timeout_ms) {
+    I2C_HandleTypeDef* h = handle(bus);
+
+    if (h == nullptr) {
+        return DeviceStatus::kNotAttached;
+    }
+
+    if (!wait_not_busy(h)) {
+        return DeviceStatus::kBusError;
+    }
+
+    g_transfers[index_of(bus)]++;
+
+    if (HAL_I2C_Mem_Read(h, (uint16_t)(address << 1), reg, I2C_MEMADD_SIZE_8BIT, data, length, timeout_ms) != HAL_OK) {
         return transfer_error(h);
     }
 
@@ -226,4 +252,14 @@ bool i2c::recover(Bus bus) {
     }
 
     return initBus(bus);
+}
+
+uint32_t i2c::transfers(Bus bus) {
+    const uint32_t slot = index_of(bus);
+
+    if (slot >= kBusCount) {
+        return 0;
+    }
+
+    return g_transfers[slot];
 }
