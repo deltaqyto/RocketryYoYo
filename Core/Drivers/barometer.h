@@ -103,6 +103,8 @@ private:
     void advanceSchedule();
     /// Issue a conversion command (flag to set pressure vs temp mode). `advanceSchedule()` should be called alongside it.
     bool startConversion(bool temperature);
+    void startPressureIfDue();
+
     void compensate();
 
     uint16_t prom_[8] = {}; // Word 0 is factory data, 1 - 6 is coefficients, 7 is serial code and CRC

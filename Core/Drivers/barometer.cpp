@@ -144,15 +144,7 @@ void Barometer::update() {
     }
 
     if (state_ == State::kIdle) {
-        if (clock::ticks64() >= next_sample_ticks_) {
-            // Advance schedule first so failed attempts don't trigger an immediate retry
-            advanceSchedule();
-
-            if (!startConversion(false)) {
-                status_ = DeviceStatus::kBusError;
-            }
-        }
-
+        startPressureIfDue();
         return;
     }
 
@@ -182,6 +174,7 @@ void Barometer::update() {
     if (state_ == State::kConvertingTemperature) {
         raw_temperature_ = raw;
         state_ = State::kIdle;
+        startPressureIfDue();
         return;
     }
 
@@ -200,6 +193,23 @@ void Barometer::update() {
         if (!startConversion(true)) {
             status_ = DeviceStatus::kBusError;
         }
+
+        return;
+    }
+
+    startPressureIfDue();
+}
+
+void Barometer::startPressureIfDue() {
+    if (clock::ticks64() < next_sample_ticks_) {
+        return;
+    }
+
+    // Advance schedule before retrying to avoid retry loops
+    advanceSchedule();
+
+    if (!startConversion(false)) {
+        status_ = DeviceStatus::kBusError;
     }
 }
 
