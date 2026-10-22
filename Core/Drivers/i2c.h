@@ -49,4 +49,19 @@ namespace i2c {
     /// Wrapping count of bus transfers so far
     uint32_t transfers(Bus bus);
 
+    /// Start a background write. False if the bus is down or busy, or the clock is stopped
+    bool transmitAsync(Bus bus, uint8_t address, const uint8_t* data, uint16_t length, uint32_t timeout_ms = kTransferTimeoutMs);
+
+    /// Start a background read. Same as transmitAsync()
+    bool receiveAsync(Bus bus, uint8_t address, uint8_t* data, uint16_t length, uint32_t timeout_ms = kTransferTimeoutMs);
+
+    /// Start a background readRegister(). Same as transmitAsync()
+    bool readRegisterAsync(Bus bus, uint8_t address, uint8_t reg, uint8_t* data, uint16_t length, uint32_t timeout_ms = kTransferTimeoutMs);
+
+    /// True while a background transfer runs
+    bool busy(Bus bus);
+
+    /// Outcome of the last background transfer. Set when no longer busy
+    DeviceStatus result(Bus bus);
+
 } // namespace i2c

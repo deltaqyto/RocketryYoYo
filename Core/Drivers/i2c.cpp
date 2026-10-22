@@ -27,11 +27,27 @@ namespace {
     /// Sufficient clock cycles to clear a stuck device
     constexpr uint32_t kRecoveryClocks = 9;
 
+    constexpr uint64_t kTicksPerMs = clock::kTicksPerSecond / 1000u;
+
+    constexpr uint32_t kIrqPriority = 3;
+
     I2C_HandleTypeDef* const kHandles[kBusCount] = {&hi2c1, &hi2c2, &hi2c3};
+
+    constexpr IRQn_Type kEventIrqs[kBusCount] = {I2C1_EV_IRQn, I2C2_EV_IRQn, I2C3_EV_IRQn};
+    constexpr IRQn_Type kErrorIrqs[kBusCount] = {I2C1_ER_IRQn, I2C2_ER_IRQn, I2C3_ER_IRQn};
+
+    /// One background transfer per bus
+    struct Background {
+        volatile bool active;
+        volatile DeviceStatus result;
+        uint64_t deadline_ticks;
+    };
 
     bool g_up[kBusCount] = {};
 
     uint32_t g_transfers[kBusCount] = {};
+
+    Background g_background[kBusCount] = {};
 
     uint32_t index_of(i2c::Bus bus) {
         return (uint32_t)bus;
@@ -89,6 +105,70 @@ namespace {
         HAL_GPIO_Init(pins.sda_port, &init);
     }
 
+    void stop_irqs(uint32_t slot) {
+        HAL_NVIC_DisableIRQ(kEventIrqs[slot]);
+        HAL_NVIC_DisableIRQ(kErrorIrqs[slot]);
+    }
+
+    void start_irqs(uint32_t slot) {
+        HAL_NVIC_ClearPendingIRQ(kEventIrqs[slot]);
+        HAL_NVIC_ClearPendingIRQ(kErrorIrqs[slot]);
+        HAL_NVIC_SetPriority(kEventIrqs[slot], kIrqPriority, 0);
+        HAL_NVIC_SetPriority(kErrorIrqs[slot], kIrqPriority, 0);
+        HAL_NVIC_EnableIRQ(kEventIrqs[slot]);
+        HAL_NVIC_EnableIRQ(kErrorIrqs[slot]);
+    }
+
+    /// Called from the handlers
+    void finish(I2C_HandleTypeDef* handle, DeviceStatus result) {
+        for (uint32_t slot = 0; slot < kBusCount; slot++) {
+            if (kHandles[slot] == handle) {
+                g_background[slot].result = result;
+                g_background[slot].active = false;
+                return;
+            }
+        }
+    }
+
+    /// Claim the bus for a background transfer. Null if it cannot take one now
+    I2C_HandleTypeDef* begin_background(i2c::Bus bus, uint32_t timeout_ms) {
+        I2C_HandleTypeDef* h = i2c::handle(bus);
+
+        if (h == nullptr || !clock::ready() || i2c::busy(bus) || __HAL_I2C_GET_FLAG(h, I2C_FLAG_BUSY) != RESET) {
+            return nullptr;
+        }
+
+        const uint32_t slot = index_of(bus);
+        Background& background = g_background[slot];
+
+        background.result = DeviceStatus::kBusError;
+        background.deadline_ticks = clock::ticks64() + timeout_ms * kTicksPerMs;
+        background.active = true;
+
+        g_transfers[slot]++;
+
+        return h;
+    }
+
+    /// Release the claim when the HAL refused to start
+    bool started(i2c::Bus bus, HAL_StatusTypeDef status) {
+        if (status == HAL_OK) {
+            return true;
+        }
+
+        g_background[index_of(bus)].active = false;
+
+        return false;
+    }
+
+    void event_irq(uint32_t slot) {
+        HAL_I2C_EV_IRQHandler(kHandles[slot]);
+    }
+
+    void error_irq(uint32_t slot) {
+        HAL_I2C_ER_IRQHandler(kHandles[slot]);
+    }
+
 } // namespace
 
 bool i2c::init() {
@@ -116,6 +196,13 @@ bool i2c::initBus(Bus bus) {
         return false;
     }
 
+    stop_irqs(slot);
+
+    if (g_background[slot].active) {
+        g_background[slot].result = DeviceStatus::kBusError;
+        g_background[slot].active = false;
+    }
+
     // Re init the i2c hardware
     if (HAL_I2C_DeInit(handle) != HAL_OK) {
         return false;
@@ -124,6 +211,8 @@ bool i2c::initBus(Bus bus) {
     if (HAL_I2C_Init(handle) != HAL_OK) {
         return false;
     }
+
+    start_irqs(slot);
 
     // Make sure nothing is stuck
     g_up[slot] = lines_free(handle);
@@ -158,7 +247,7 @@ DeviceStatus i2c::transmit(Bus bus, uint8_t address, const uint8_t* data, uint16
         return DeviceStatus::kNotAttached;
     }
 
-    if (!wait_not_busy(h)) {
+    if (busy(bus) || !wait_not_busy(h)) {
         return DeviceStatus::kBusError;
     }
 
@@ -179,7 +268,7 @@ DeviceStatus i2c::receive(Bus bus, uint8_t address, uint8_t* data, uint16_t leng
         return DeviceStatus::kNotAttached;
     }
 
-    if (!wait_not_busy(h)) {
+    if (busy(bus) || !wait_not_busy(h)) {
         return DeviceStatus::kBusError;
     }
 
@@ -199,7 +288,7 @@ DeviceStatus i2c::readRegister(Bus bus, uint8_t address, uint8_t reg, uint8_t* d
         return DeviceStatus::kNotAttached;
     }
 
-    if (!wait_not_busy(h)) {
+    if (busy(bus) || !wait_not_busy(h)) {
         return DeviceStatus::kBusError;
     }
 
@@ -227,6 +316,7 @@ bool i2c::recover(Bus bus) {
 
     // The peripheral has to be turned off before manual control
     g_up[slot] = false;
+    stop_irqs(slot);
     HAL_I2C_DeInit(kHandles[slot]);
 
     take_lines(pins);
@@ -262,4 +352,101 @@ uint32_t i2c::transfers(Bus bus) {
     }
 
     return g_transfers[slot];
+}
+
+bool i2c::transmitAsync(Bus bus, uint8_t address, const uint8_t* data, uint16_t length, uint32_t timeout_ms) {
+    I2C_HandleTypeDef* h = begin_background(bus, timeout_ms);
+
+    if (h == nullptr) {
+        return false;
+    }
+
+    return started(bus, HAL_I2C_Master_Transmit_IT(h, (uint16_t)(address << 1), const_cast<uint8_t*>(data), length));
+}
+
+bool i2c::receiveAsync(Bus bus, uint8_t address, uint8_t* data, uint16_t length, uint32_t timeout_ms) {
+    I2C_HandleTypeDef* h = begin_background(bus, timeout_ms);
+
+    if (h == nullptr) {
+        return false;
+    }
+
+    return started(bus, HAL_I2C_Master_Receive_IT(h, (uint16_t)(address << 1), data, length));
+}
+
+bool i2c::readRegisterAsync(Bus bus, uint8_t address, uint8_t reg, uint8_t* data, uint16_t length, uint32_t timeout_ms) {
+    I2C_HandleTypeDef* h = begin_background(bus, timeout_ms);
+
+    if (h == nullptr) {
+        return false;
+    }
+
+    return started(bus, HAL_I2C_Mem_Read_IT(h, (uint16_t)(address << 1), reg, I2C_MEMADD_SIZE_8BIT, data, length));
+}
+
+bool i2c::busy(Bus bus) {
+    const uint32_t slot = index_of(bus);
+
+    if (slot >= kBusCount || !g_background[slot].active) {
+        return false;
+    }
+
+    if (clock::ticks64() < g_background[slot].deadline_ticks) {
+        return true;
+    }
+
+    // After deadline, consider the bus jammed
+    initBus(bus);
+
+    return false;
+}
+
+DeviceStatus i2c::result(Bus bus) {
+    const uint32_t slot = index_of(bus);
+
+    if (slot >= kBusCount) {
+        return DeviceStatus::kNotAttached;
+    }
+
+    return g_background[slot].result;
+}
+
+extern "C" void HAL_I2C_MasterTxCpltCallback(I2C_HandleTypeDef* hi2c) {
+    finish(hi2c, DeviceStatus::kOk);
+}
+
+extern "C" void HAL_I2C_MasterRxCpltCallback(I2C_HandleTypeDef* hi2c) {
+    finish(hi2c, DeviceStatus::kOk);
+}
+
+extern "C" void HAL_I2C_MemRxCpltCallback(I2C_HandleTypeDef* hi2c) {
+    finish(hi2c, DeviceStatus::kOk);
+}
+
+extern "C" void HAL_I2C_ErrorCallback(I2C_HandleTypeDef* hi2c) {
+    finish(hi2c, transfer_error(hi2c));
+}
+
+extern "C" void I2C1_EV_IRQHandler(void) {
+    event_irq(0);
+}
+
+extern "C" void I2C1_ER_IRQHandler(void) {
+    error_irq(0);
+}
+
+extern "C" void I2C2_EV_IRQHandler(void) {
+    event_irq(1);
+}
+
+extern "C" void I2C2_ER_IRQHandler(void) {
+    error_irq(1);
+}
+
+extern "C" void I2C3_EV_IRQHandler(void) {
+    event_irq(2);
+}
+
+extern "C" void I2C3_ER_IRQHandler(void) {
+    error_irq(2);
 }

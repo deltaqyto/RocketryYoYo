@@ -77,6 +77,9 @@ public:
     /// Check for more receiver data
     void update();
 
+    /// Count of frames that fail checksum
+    uint32_t rejected() const;
+
     /// Status of last transfer attempt
     DeviceStatus status() const;
 
@@ -108,8 +111,19 @@ private:
         kChecksumB,
     };
 
+    /// Background transfer state
+    enum class Step : uint8_t {
+        kIdle,
+        kCounting, ///< byte count read
+        kPointing, ///< stream register write
+        kReading, ///< stream chunk read
+    };
+
     /// Longest valid payload
     static constexpr uint16_t kMaxPayload = 92;
+
+    /// Bytes to be drawn per update call
+    static constexpr uint16_t kChunkBytes = 8;
 
     /// Send a config packet, wait for ack
     bool configure(uint8_t message_class, uint8_t message_id, const uint8_t* payload, uint16_t length);
@@ -119,6 +133,15 @@ private:
 
     /// Try to pull and parse a chunk
     bool readChunk();
+
+    /// Read out result of a background transfer
+    void finishStep();
+
+    /// Start a background transfer
+    void startStep(uint64_t now);
+
+    /// Transfer is writing, skip
+    void abandonStep();
 
     /// Advance the frame by one byte
     void parse(uint8_t byte);
@@ -164,6 +187,14 @@ private:
 
     uint16_t pending_ = 0;
     bool streaming_ = false;
+
+    // Background transfer setup
+    uint8_t count_[2] = {};
+    uint8_t chunk_[kChunkBytes] = {};
+    uint16_t chunk_length_ = 0;
+    Step step_ = Step::kIdle;
+
+    uint32_t rejected_ = 0;
 
     uint64_t next_poll_ticks_ = 0;
     uint64_t last_result_ticks_ = 0;

@@ -67,9 +67,6 @@ namespace {
     /// The receiver's own word on whether the solution is usable, which a fix type on its own does not give
     constexpr uint8_t kPvtFixOk = 0x01;
 
-    /// Bytes to be taken per update call
-    constexpr uint16_t kChunkBytes = 8;
-
     /// Byte count reads per solution, so a message is found soon after it is put there rather than a whole interval later
     constexpr uint32_t kPollsPerSolution = 4;
 
@@ -218,6 +215,7 @@ bool Gps::attach(i2c::Bus bus) {
 }
 
 void Gps::detach() {
+    abandonStep();
     stopPulse();
 
     attached_ = false;
@@ -245,6 +243,8 @@ void Gps::detach() {
 
     pending_ = 0;
     streaming_ = false;
+    chunk_length_ = 0;
+    rejected_ = 0;
 
     next_poll_ticks_ = 0;
     last_result_ticks_ = 0;
@@ -257,32 +257,26 @@ void Gps::update() {
         return;
     }
 
-    const uint64_t now = clock::ticks64();
-
-    if (pending_ == 0 && now >= next_poll_ticks_) {
-        next_poll_ticks_ = now + poll_interval_ticks_;
-
-        if (!readPending(pending_)) {
-            status_ = DeviceStatus::kBusError;
-            return;
-        }
-
-        // Timeout, await new stream
-        streaming_ = false;
-    }
-
-    if (pending_ != 0) {
-        if (!readChunk()) {
-            status_ = DeviceStatus::kBusError;
-        }
-
+    if (i2c::busy(bus_)) {
         return;
     }
 
+    if (step_ != Step::kIdle) {
+        finishStep();
+    }
+
+    const uint64_t now = clock::ticks64();
+
+    startStep(now);
+
     // The receiver is answering but not providing solutions
-    if ((now - last_result_ticks_) > stall_ticks_) {
+    if (step_ == Step::kIdle && pending_ == 0 && (now - last_result_ticks_) > stall_ticks_) {
         status_ = DeviceStatus::kStalled;
     }
+}
+
+uint32_t Gps::rejected() const {
+    return rejected_;
 }
 
 DeviceStatus Gps::status() const {
@@ -411,6 +405,76 @@ bool Gps::readChunk() {
     return true;
 }
 
+void Gps::finishStep() {
+    const Step step = step_;
+    step_ = Step::kIdle;
+
+    if (i2c::result(bus_) != DeviceStatus::kOk) {
+        streaming_ = false;
+        status_ = DeviceStatus::kBusError;
+        return;
+    }
+
+    switch (step) {
+        case Step::kCounting:
+            pending_ = static_cast<uint16_t>((static_cast<uint16_t>(count_[0]) << 8) | count_[1]);
+
+            // The count read leaves the pointer off the stream
+            streaming_ = false;
+            break;
+
+        case Step::kPointing:
+            streaming_ = true;
+            break;
+
+        case Step::kReading:
+            pending_ = static_cast<uint16_t>(pending_ - chunk_length_);
+
+            for (uint16_t index = 0; index < chunk_length_; index++) {
+                parse(chunk_[index]);
+            }
+
+            break;
+
+        case Step::kIdle:
+            break;
+    }
+}
+
+void Gps::startStep(uint64_t now) {
+
+    if (pending_ == 0) {
+        if (now >= next_poll_ticks_ && i2c::readRegisterAsync(bus_, kAddress, kRegPending, count_, sizeof(count_))) {
+            next_poll_ticks_ = now + poll_interval_ticks_;
+            step_ = Step::kCounting;
+        }
+
+        return;
+    }
+
+    if (!streaming_) {
+        if (i2c::transmitAsync(bus_, kAddress, &kRegStream, 1)) {
+            step_ = Step::kPointing;
+        }
+
+        return;
+    }
+
+    chunk_length_ = (pending_ < kChunkBytes) ? pending_ : kChunkBytes;
+
+    if (i2c::receiveAsync(bus_, kAddress, chunk_, chunk_length_)) {
+        step_ = Step::kReading;
+    }
+}
+
+void Gps::abandonStep() {
+    // Aborted if past the timeout boundary
+    while (step_ != Step::kIdle && i2c::busy(bus_)) {
+    }
+
+    step_ = Step::kIdle;
+}
+
 void Gps::parse(uint8_t byte) {
     switch (parse_) {
         case Parse::kSync1:
@@ -465,11 +529,19 @@ void Gps::parse(uint8_t byte) {
             break;
 
         case Parse::kChecksumA:
-            parse_ = (byte == checksum_a_) ? Parse::kChecksumB : Parse::kSync1;
+            if (byte == checksum_a_) {
+                parse_ = Parse::kChecksumB;
+            } else {
+                rejected_++;
+                parse_ = Parse::kSync1;
+            }
+
             break;
 
         case Parse::kChecksumB:
-            if (byte == checksum_b_ && frame_length_ <= kMaxPayload) {
+            if (byte != checksum_b_) {
+                rejected_++;
+            } else if (frame_length_ <= kMaxPayload) {
                 accept();
             }
 
