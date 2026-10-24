@@ -25,6 +25,14 @@ struct Vec4 {
     float w;
 };
 
+/// A rotation as a quaternion, w = scalar component
+struct Quat {
+    float w;
+    float x;
+    float y;
+    float z;
+};
+
 /// A row-major 2x2 matrix
 struct Mat2 {
     float m[2][2];
