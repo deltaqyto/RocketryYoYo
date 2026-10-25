@@ -138,19 +138,19 @@ void Barometer::detach() {
     decimation_count_ = 0;
 }
 
-void Barometer::update() {
+void Barometer::update(const clock::Tick& tick) {
     if (!attached_) {
         return;
     }
 
     if (state_ == State::kIdle) {
-        startPressureIfDue();
+        startPressureIfDue(tick.now_ticks);
         return;
     }
 
-    if ((clock::ticks64() - conversion_start_ticks_) < conversionTicks(oversampling_)) {
+    if ((tick.now_ticks - conversion_start_ticks_) < conversionTicks(oversampling_)) {
         // The device still takes commands, so the part has stalled instead of a bus error
-        if ((clock::ticks64() - last_result_ticks_) > stall_ticks_) {
+        if ((tick.now_ticks - last_result_ticks_) > stall_ticks_) {
             status_ = DeviceStatus::kStalled;
         }
 
@@ -174,15 +174,16 @@ void Barometer::update() {
     if (state_ == State::kConvertingTemperature) {
         raw_temperature_ = raw;
         state_ = State::kIdle;
-        startPressureIfDue();
+        startPressureIfDue(tick.now_ticks);
         return;
     }
 
     raw_pressure_ = raw;
     compensate();
+    samples_.push(sample_);
     state_ = State::kIdle;
 
-    last_result_ticks_ = clock::ticks64();
+    last_result_ticks_ = tick.now_ticks;
 
     status_ = DeviceStatus::kOk;
 
@@ -197,16 +198,16 @@ void Barometer::update() {
         return;
     }
 
-    startPressureIfDue();
+    startPressureIfDue(tick.now_ticks);
 }
 
-void Barometer::startPressureIfDue() {
-    if (clock::ticks64() < next_sample_ticks_) {
+void Barometer::startPressureIfDue(uint64_t now) {
+    if (now < next_sample_ticks_) {
         return;
     }
 
     // Advance schedule before retrying to avoid retry loops
-    advanceSchedule();
+    advanceSchedule(now);
 
     if (!startConversion(false)) {
         status_ = DeviceStatus::kBusError;
@@ -219,6 +220,10 @@ DeviceStatus Barometer::status() const {
 
 void Barometer::setReferencePressure(int32_t pascals) {
     reference_pa_ = pascals;
+}
+
+const Barometer::SampleFeed& Barometer::samples() const {
+    return samples_;
 }
 
 uint32_t Barometer::sampleId() const {
@@ -303,8 +308,7 @@ bool Barometer::readAdc(uint32_t& raw) {
     return true;
 }
 
-void Barometer::advanceSchedule() {
-    const uint64_t now = clock::ticks64();
+void Barometer::advanceSchedule(uint64_t now) {
     next_sample_ticks_ += sample_interval_ticks_;
 
     // Skip any samples that are too far in the past (> 1x sample interval in the past)

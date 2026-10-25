@@ -7,7 +7,9 @@
 #include <stdint.h>
 
 #include "adc.h"
+#include "clock.h"
 #include "device_types.h"
+#include "feed.h"
 
 class Servo {
 public:
@@ -28,6 +30,9 @@ public:
     /// 10mR shunt for current sense. Full scale is 16.5 A
     static constexpr float kShuntOhms = 0.01f;
 
+    /// Samples held in samples(), 40 ms
+    static constexpr uint16_t kFeedDepth = 4;
+
     struct Sample {
         uint64_t time_ticks; ///< clock::ticks64() of newest reading
         uint32_t id; ///< Monotonic increasing id
@@ -42,6 +47,8 @@ public:
         float feedback; ///< Potentiometer position, 0 - 1
     };
 
+    using SampleFeed = Feed<Sample, kFeedDepth>;
+
     /// Conversions per second on the current, feedback channels. 0 = max rate
     Servo(uint16_t sample_rate_hz = 100);
 
@@ -51,7 +58,10 @@ public:
     void detach();
 
     /// Take new readings of current and feedback if the sample interval has passed
-    void update();
+    void update(const clock::Tick& tick);
+
+    /// Every current and feedback pair taken. Not cleared by detach()
+    const SampleFeed& samples() const;
 
     /// Driver status. One of: kOk, kNotAttached, kClockStopped, kBadConfiguration, kBusError, kStalled
     DeviceStatus status() const;
@@ -88,6 +98,7 @@ private:
     DeviceStatus collect();
 
     Sample sample_ = {};
+    SampleFeed samples_;
 
     uint64_t next_sample_ticks_ = 0;
     uint64_t current_ticks_ = 0;

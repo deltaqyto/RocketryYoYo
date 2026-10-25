@@ -8,6 +8,7 @@
 
 #include "stm32f4xx_hal.h"
 
+#include "clock.h"
 #include "device_types.h"
 
 namespace adc {
@@ -44,7 +45,7 @@ namespace adc {
     bool ready(Converter converter);
 
     /// Update each converter
-    void update();
+    void update(const clock::Tick& tick);
 
     inline constexpr float volts(uint16_t counts) {
         return (static_cast<float>(counts) * kReferenceV) / static_cast<float>(kFullScale);

@@ -212,7 +212,6 @@ void Imu::detach() {
 
     sample_ = {};
     held_ = 0;
-    taken_ = 0;
     collect_ticks_ = 0;
     collect_stamp_ = 0;
     previous_stamp_ = 0;
@@ -233,13 +232,8 @@ void Imu::detach() {
     stall_ticks_ = 0;
 }
 
-void Imu::update() {
+void Imu::update(const clock::Tick& tick) {
     if (!attached_) {
-        return;
-    }
-
-    // Skip draining until the local buffer is cleared
-    if (taken_ < held_) {
         return;
     }
 
@@ -255,7 +249,7 @@ void Imu::update() {
     if (!captured) {
         // Because the interrupt fires only once after crossing threshold, failing to drain it below the threshold will stop any further interrupts.
         // This has to be caught and the fifo needs to be flushed
-        if ((clock::ticks64() - last_result_ticks_) > stall_ticks_) {
+        if ((tick.now_ticks - last_result_ticks_) > stall_ticks_) {
             resync();
             status_ = DeviceStatus::kStalled;
         }
@@ -271,40 +265,33 @@ void Imu::update() {
 
     id_base_ += held_;
     held_ = kBatchPackets;
-    taken_ = 0;
 
     // The last batch is the one that fired the interrupt, so it can be timed
     collect_ticks_ = edge_ticks;
     collect_stamp_ = previous_stamp_;
 
-    last_result_ticks_ = clock::ticks64();
+    last_result_ticks_ = tick.now_ticks;
 
     trackRate(stamp_base_, edge_ticks);
 
     if (!rated_) {
         // Drop batches until the timing is estimated
         held_ = 0;
-        taken_ = 0;
         status_ = DeviceStatus::kTimingLost;
         return;
     }
 
-    decode(&batch_[(held_ - 1) * kPacketBytes], sample_);
-    sample_.id = id_base_ + held_ - 1;
+    for (uint16_t index = 0; index < held_; index++) {
+        decode(&batch_[index * kPacketBytes], sample_);
+        sample_.id = id_base_ + index;
+        samples_.push(sample_);
+    }
 
     status_ = DeviceStatus::kOk;
 }
 
-bool Imu::next(Sample& out) {
-    if (!attached_ || taken_ >= held_) {
-        return false;
-    }
-
-    decode(&batch_[taken_ * kPacketBytes], out);
-    out.id = id_base_ + taken_;
-    taken_++;
-
-    return true;
+const Imu::SampleFeed& Imu::samples() const {
+    return samples_;
 }
 
 DeviceStatus Imu::status() const {
@@ -627,7 +614,6 @@ void Imu::resync() {
     }
 
     held_ = 0;
-    taken_ = 0;
     stamped_ = false;
     previous_stamp_ = 0;
     collect_stamp_ = 0;

@@ -218,7 +218,7 @@ bool adc::ready(Converter converter) {
     return schedule != nullptr && schedule->up;
 }
 
-void adc::update() {
+void adc::update(const clock::Tick&) {
     for (uint32_t index = 0; index < kConverterCount; index++) {
         Schedule& schedule = g_schedules[index];
 

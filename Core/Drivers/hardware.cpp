@@ -65,6 +65,14 @@ namespace {
         rgbled::play(rgbled::Colour::red, rgbled::Program{kFlashOnMs, kFlashGapMs, pause_ms, count, 1});
     }
 
+    void updateIndicator() {
+        if (g_faults == 0 || !rgbled::done()) {
+            return;
+        }
+
+        showDigit(!g_showing_member);
+    }
+
 } // namespace
 
 const spi::Device hardware::kImu{spi::Bus::k3, GPIOA, GPIO_PIN_10, Imu::kSpiMode, kSpi3ClockHz};
@@ -143,12 +151,25 @@ void hardware::stopDevices() {
     g_sd_card.detach();
 }
 
-void hardware::updateIndicator() {
-    if (g_faults == 0 || !rgbled::done()) {
-        return;
+void hardware::update(const clock::Tick& tick) {
+    const uint32_t imu_pushed = g_imu.samples().end();
+
+    g_imu.update(tick);
+    g_magnetometer.update(tick);
+    g_gps.update(tick);
+
+    // Skip a loop if it completed a batch drain or a GPS transfer to avoid overrunning time limit
+    if (g_imu.samples().end() == imu_pushed && !i2c::busy(i2c::Bus::k1)) {
+        g_barometer.update(tick);
     }
 
-    showDigit(!g_showing_member);
+    adc::update(tick);
+    g_voltage_sense.update(tick);
+    g_servo.update(tick);
+    g_pyro.update(tick);
+    g_radio.update(tick);
+
+    updateIndicator();
 }
 
 uint32_t hardware::faults() {

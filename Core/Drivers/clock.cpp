@@ -20,6 +20,8 @@ namespace {
     // Epochs of the 32 bit counter
     volatile uint32_t g_epoch = 0;
 
+    uint64_t g_pass_ticks = 0;
+
 } // namespace
 
 bool clock::init() {
@@ -99,6 +101,15 @@ uint32_t clock::micros() {
 
 uint64_t clock::micros64() {
     return ticks64() / kTicksPerUs;
+}
+
+clock::Tick clock::nextTick() {
+    const uint64_t now = ticks64();
+    const Tick tick = {now, static_cast<uint32_t>(now - g_pass_ticks)};
+
+    g_pass_ticks = now;
+
+    return tick;
 }
 
 void clock::delayUs(uint32_t us) {

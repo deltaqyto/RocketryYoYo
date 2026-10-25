@@ -6,13 +6,21 @@
 
 #include <stdint.h>
 
+#include "clock.h"
 #include "device_types.h"
+#include "feed.h"
 #include "i2c.h"
 #include "math_types.h"
 
 class Gps {
 public:
     static constexpr uint8_t kAddress = 0x42;
+
+    /// Solutions held in samples()
+    static constexpr uint16_t kFeedDepth = 4;
+
+    /// Edges held in ppsEdges()
+    static constexpr uint16_t kPpsFeedDepth = 2;
 
     enum class FixType : uint8_t {
         kNone,
@@ -65,6 +73,9 @@ public:
         uint32_t accuracy_ns; ///< Receiver time accuracy estimate
     };
 
+    using SampleFeed = Feed<Sample, kFeedDepth>;
+    using PpsFeed = Feed<Pps, kPpsFeedDepth>;
+
     /// Target nav frames/sec
     Gps(uint8_t rate_hz = 5);
 
@@ -75,7 +86,13 @@ public:
     void detach();
 
     /// Check for more receiver data
-    void update();
+    void update(const clock::Tick& tick);
+
+    /// Every solution decoded. Not cleared by detach()
+    const SampleFeed& samples() const;
+
+    /// Every PPS edge named with its second. Not cleared by detach()
+    const PpsFeed& ppsEdges() const;
 
     /// Count of frames that fail checksum
     uint32_t rejected() const;
@@ -165,6 +182,8 @@ private:
 
     Sample sample_ = {};
     Pps pps_ = {};
+    SampleFeed samples_;
+    PpsFeed pps_edges_;
 
     uint8_t frame_[kMaxPayload] = {};
     uint16_t frame_length_ = 0;

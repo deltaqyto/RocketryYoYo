@@ -234,7 +234,7 @@ void Radio::detach() {
     listening_ = false;
 }
 
-void Radio::update() {
+void Radio::update(const clock::Tick&) {
     if (!attached_) {
         return;
     }

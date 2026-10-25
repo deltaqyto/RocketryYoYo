@@ -170,7 +170,7 @@ void Magnetometer::detach() {
     control2_ = 0;
 }
 
-void Magnetometer::update() {
+void Magnetometer::update(const clock::Tick& tick) {
     if (!attached_) {
         return;
     }
@@ -185,7 +185,7 @@ void Magnetometer::update() {
 
     if ((status & kMeasureDone) == 0) {
         // The device is answering, so a missing result is a device stall
-        if ((clock::ticks64() - last_result_ticks_) > stall_ticks_) {
+        if ((tick.now_ticks - last_result_ticks_) > stall_ticks_) {
             status_ = DeviceStatus::kStalled;
         }
 
@@ -209,8 +209,9 @@ void Magnetometer::update() {
 
     sample_.time_ticks = time_ticks;
     sample_.id++;
+    samples_.push(sample_);
 
-    last_result_ticks_ = clock::ticks64();
+    last_result_ticks_ = tick.now_ticks;
 
     // The run does not start another conversion until the flag goes back
     if (!writeRegister(kRegStatus, kMeasureDone)) {
@@ -219,6 +220,10 @@ void Magnetometer::update() {
     }
 
     status_ = captured ? DeviceStatus::kOk : DeviceStatus::kTimingLost;
+}
+
+const Magnetometer::SampleFeed& Magnetometer::samples() const {
+    return samples_;
 }
 
 DeviceStatus Magnetometer::status() const {

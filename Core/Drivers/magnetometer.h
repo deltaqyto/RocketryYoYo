@@ -8,7 +8,9 @@
 
 #include <stdint.h>
 
+#include "clock.h"
 #include "device_types.h"
+#include "feed.h"
 #include "math_types.h"
 #include "spi.h"
 
@@ -20,6 +22,9 @@ public:
 
     /// Full scale = 8 gauss
     static constexpr float kRangeT = 0.0008f;
+
+    /// Samples held in samples(), 32 ms
+    static constexpr uint16_t kFeedDepth = 32;
 
     /// What the device produced
     struct Sample {
@@ -34,6 +39,8 @@ public:
         uint32_t id;
         Vec3 field; ///< tesla
     };
+
+    using SampleFeed = Feed<Sample, kFeedDepth>;
 
 
     /// Decimation filter bandwidth allowed by the sensor. RMS noise and output rate provided
@@ -78,7 +85,10 @@ public:
     void detach();
 
     /// Read out a stamped sample. Non-blocking. Call at least once per sample
-    void update();
+    void update(const clock::Tick& tick);
+
+    /// Every sample read out. Not cleared by detach()
+    const SampleFeed& samples() const;
 
     /// Current driver/device status
     DeviceStatus status() const;
@@ -120,6 +130,7 @@ private:
     uint64_t stampTicks(bool& captured);
 
     Sample sample_ = {};
+    SampleFeed samples_;
 
     volatile uint64_t ready_ticks_ = 0;
     volatile uint32_t ready_count_ = 0;

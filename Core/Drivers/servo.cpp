@@ -128,12 +128,12 @@ void Servo::detach() {
     feedback_ticks_ = 0;
 }
 
-void Servo::update() {
+void Servo::update(const clock::Tick& tick) {
     if (!attached_) {
         return;
     }
 
-    const uint64_t now = clock::ticks64();
+    const uint64_t now = tick.now_ticks;
 
     if (now < next_sample_ticks_) {
         return;
@@ -151,6 +151,10 @@ void Servo::update() {
 
     next_sample_ticks_ = now + sample_interval_ticks_;
     status_ = collected;
+}
+
+const Servo::SampleFeed& Servo::samples() const {
+    return samples_;
 }
 
 DeviceStatus Servo::status() const {
@@ -315,6 +319,7 @@ DeviceStatus Servo::collect() {
     sample_.id++;
     sample_.motor_current_counts = current_counts;
     sample_.feedback_counts = feedback_counts;
+    samples_.push(sample_);
 
     return DeviceStatus::kOk;
 }

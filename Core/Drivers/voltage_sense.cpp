@@ -77,12 +77,12 @@ void VoltageSense::detach() {
     next_sample_ticks_ = 0;
 }
 
-void VoltageSense::update() {
+void VoltageSense::update(const clock::Tick& tick) {
     if (!attached_) {
         return;
     }
 
-    const uint64_t now = clock::ticks64();
+    const uint64_t now = tick.now_ticks;
 
     if (now < next_sample_ticks_) {
         return;
@@ -101,6 +101,10 @@ void VoltageSense::update() {
 
     next_sample_ticks_ = now + sample_interval_ticks_;
     status_ = collected;
+}
+
+const VoltageSense::SampleFeed& VoltageSense::samples() const {
+    return samples_;
 }
 
 DeviceStatus VoltageSense::status() const {
@@ -185,6 +189,7 @@ DeviceStatus VoltageSense::collect() {
 
     // Averaging N conversions recovers at most half of log2 N bits. 4 bits therefore covers a 256 window size
     sample_.average_voltage_counts =static_cast<uint16_t>(((window_sum_ * kAverageScale) + (window_count_ / 2)) / window_count_);
+    samples_.push(sample_);
 
     return DeviceStatus::kOk;
 }

@@ -149,12 +149,12 @@ void Pyro::detach() {
     status_ = DeviceStatus::kNotAttached;
 }
 
-void Pyro::update() {
+void Pyro::update(const clock::Tick& tick) {
     if (!attached_) {
         return;
     }
 
-    const uint64_t now = clock::ticks64();
+    const uint64_t now = tick.now_ticks;
 
     for (uint8_t index = 0; index < kChannels; index++) {
         // Mark the channel as no longer firing

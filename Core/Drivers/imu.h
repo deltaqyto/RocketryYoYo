@@ -8,7 +8,9 @@
 
 #include <stdint.h>
 
+#include "clock.h"
 #include "device_types.h"
+#include "feed.h"
 #include "math_types.h"
 #include "spi.h"
 
@@ -31,6 +33,9 @@ public:
     /// Samples per transfer
     static constexpr uint16_t kBatchPackets = 8;
 
+    /// Samples held in samples(), 20 ms
+    static constexpr uint16_t kFeedDepth = 64;
+
     /// What the device produced
     struct Sample {
         uint64_t time_ticks; ///< clock::ticks64() the sample was taken at
@@ -49,17 +54,19 @@ public:
         float temperature; ///< degrees Celsius
     };
 
+    using SampleFeed = Feed<Sample, kFeedDepth>;
+
     /// Power up and start sampling. False if the clock is stopped, the bus is down, or the device did not identify
     bool attach(const spi::Device& device);
 
     /// Put the device in its lowest power state and release it
     void detach();
 
-    /// Collect a batch. Non-blocking. Does nothing until the last is drained
-    void update();
+    /// Collect a batch into samples(). Non-blocking
+    void update(const clock::Tick& tick);
 
-    /// Take the oldest sample of the batch. False once it is drained
-    bool next(Sample& out);
+    /// Every sample collected, a batch at a time. Not cleared by detach()
+    const SampleFeed& samples() const;
 
     /// Current driver/device status
     DeviceStatus status() const;
@@ -119,10 +126,12 @@ private:
     void resync();
 
     Sample sample_ = {};
+    SampleFeed samples_;
 
     uint8_t batch_[kBatchPackets * kPacketBytes] = {};
+
+    /// Samples pushed from the last batch
     uint16_t held_ = 0;
-    uint16_t taken_ = 0;
 
     /// Clock and device stamp the batch was collected at
     uint64_t collect_ticks_ = 0;

@@ -7,7 +7,9 @@
 #include <stdint.h>
 
 #include "adc.h"
+#include "clock.h"
 #include "device_types.h"
+#include "feed.h"
 
 class VoltageSense {
 public:
@@ -20,6 +22,9 @@ public:
 
     /// Sample average steps per converter count
     static constexpr uint16_t kAverageScale = 16;
+
+    /// Samples held in samples(), 40 ms
+    static constexpr uint16_t kFeedDepth = 4;
 
     struct Sample {
         uint64_t time_ticks; ///< clock::ticks64() for latest voltage reading
@@ -35,6 +40,8 @@ public:
         float average_voltage; ///< Window average vbat
     };
 
+    using SampleFeed = Feed<Sample, kFeedDepth>;
+
     /// Window size, sample rate. Rate 0 for maximum rate
     VoltageSense(uint16_t window = 64, uint16_t sample_rate_hz = 100);
 
@@ -44,7 +51,10 @@ public:
     void detach();
 
     /// Try to include new conversions into the window
-    void update();
+    void update(const clock::Tick& tick);
+
+    /// Every conversion taken into the window. Not cleared by detach()
+    const SampleFeed& samples() const;
 
     /// Current driver/converter status
     DeviceStatus status() const;
@@ -73,6 +83,7 @@ private:
     float correct(float pin_volts) const;
 
     Sample sample_ = {};
+    SampleFeed samples_;
 
     uint16_t window_[kMaxWindow] = {};
     uint32_t window_sum_ = 0;

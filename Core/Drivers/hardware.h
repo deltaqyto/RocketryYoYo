@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include "adc.h"
+#include "clock.h"
 #include "spi.h"
 
 class Barometer;
@@ -59,8 +60,8 @@ namespace hardware {
     /// Detach every device
     void stopDevices();
 
-    /// Update fault blinker (call from main loop)
-    void updateIndicator();
+    /// Update every device and the fault blinker. Call once per loop
+    void update(const clock::Tick& tick);
 
     /// Mask of all failed subsystems
     uint32_t faults();

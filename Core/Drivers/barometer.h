@@ -7,7 +7,9 @@
 
 #include <stdint.h>
 
+#include "clock.h"
 #include "device_types.h"
+#include "feed.h"
 #include "i2c.h"
 
 /**
@@ -17,6 +19,9 @@
  */
 class Barometer {
 public:
+    /// Samples held in samples(), 38 ms
+    static constexpr uint16_t kFeedDepth = 4;
+
     /// Samples per output (time, RMS pressure and altitude noise provided)
     enum class Oversampling : uint8_t {
         k256, ///< 0.6 ms 65 uBar 60 cm
@@ -48,6 +53,8 @@ public:
         float temperature; ///< degrees Celsius
     };
 
+    using SampleFeed = Feed<Sample, kFeedDepth>;
+
     /// Decimation = pressure readings per temperature reading. Set sample rate to 0 for maximum rate
     Barometer(Oversampling oversampling = Oversampling::k4096, uint16_t temperature_decimation = 20, uint16_t sample_rate_hz = 0);
 
@@ -58,7 +65,10 @@ public:
     void detach();
 
     /// Advance the conversion state machine. Call at least twice per conversion time
-    void update();
+    void update(const clock::Tick& tick);
+
+    /// Every compensated sample. Not cleared by detach()
+    const SampleFeed& samples() const;
 
     /// Current driver/device status
     DeviceStatus status() const;
@@ -100,15 +110,16 @@ private:
     bool readProm();
     bool readAdc(uint32_t& raw);
     /// Determine when to fire the next sensor read
-    void advanceSchedule();
+    void advanceSchedule(uint64_t now);
     /// Issue a conversion command (flag to set pressure vs temp mode). `advanceSchedule()` should be called alongside it.
     bool startConversion(bool temperature);
-    void startPressureIfDue();
+    void startPressureIfDue(uint64_t now);
 
     void compensate();
 
     uint16_t prom_[8] = {}; // Word 0 is factory data, 1 - 6 is coefficients, 7 is serial code and CRC
     Sample sample_ = {};
+    SampleFeed samples_;
 
     uint64_t conversion_start_ticks_ = 0;
     uint64_t next_sample_ticks_ = 0;

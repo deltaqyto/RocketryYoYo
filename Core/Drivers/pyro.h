@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include "clock.h"
 #include "device_types.h"
 
 class Pyro {
@@ -36,7 +37,7 @@ public:
     void detach();
 
     /// Refresh pyro statuses and diagnostics
-    void update();
+    void update(const clock::Tick& tick);
 
     /// Current driver status
     DeviceStatus status() const;

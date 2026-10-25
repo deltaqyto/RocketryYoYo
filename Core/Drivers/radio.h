@@ -8,6 +8,7 @@
 
 #include "stm32f4xx_hal.h"
 
+#include "clock.h"
 #include "device_types.h"
 #include "spi.h"
 
@@ -47,7 +48,7 @@ public:
     void detach();
 
     /// Collect finished transmissions
-    void update();
+    void update(const clock::Tick& tick);
 
     DeviceStatus status() const;
 

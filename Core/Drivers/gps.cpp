@@ -252,7 +252,7 @@ void Gps::detach() {
     stall_ticks_ = 0;
 }
 
-void Gps::update() {
+void Gps::update(const clock::Tick& tick) {
     if (!attached_) {
         return;
     }
@@ -261,11 +261,17 @@ void Gps::update() {
         return;
     }
 
+    const uint32_t pushed = samples_.end();
+
     if (step_ != Step::kIdle) {
         finishStep();
     }
 
-    const uint64_t now = clock::ticks64();
+    const uint64_t now = tick.now_ticks;
+
+    if (samples_.end() != pushed) {
+        last_result_ticks_ = now;
+    }
 
     startStep(now);
 
@@ -273,6 +279,14 @@ void Gps::update() {
     if (step_ == Step::kIdle && pending_ == 0 && (now - last_result_ticks_) > stall_ticks_) {
         status_ = DeviceStatus::kStalled;
     }
+}
+
+const Gps::SampleFeed& Gps::samples() const {
+    return samples_;
+}
+
+const Gps::PpsFeed& Gps::ppsEdges() const {
+    return pps_edges_;
 }
 
 uint32_t Gps::rejected() const {
@@ -587,8 +601,8 @@ void Gps::decode() {
     sample_.id++;
 
     placeEpoch(itow_ms, accuracy_ns);
+    samples_.push(sample_);
 
-    last_result_ticks_ = clock::ticks64();
     status_ = (sample_.epoch_ticks != 0) ? DeviceStatus::kOk : DeviceStatus::kTimingLost;
 }
 
@@ -612,6 +626,7 @@ void Gps::placeEpoch(uint32_t itow_ms, uint32_t accuracy_ns) {
         if (elapsed >= offset_ticks && elapsed <= offset_ticks + kMaxLatencyTicks) {
             pps_named_ = count;
             pps_ = {ticks, count, itow_ms - (itow_ms % kMsPerSecond), accuracy_ns};
+            pps_edges_.push(pps_);
         }
     }
 
