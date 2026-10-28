@@ -8,6 +8,7 @@
 
 #include "adc.h"
 #include "clock.h"
+#include "device_types.h"
 #include "spi.h"
 
 class Barometer;
@@ -65,6 +66,9 @@ namespace hardware {
 
     /// Mask of all failed subsystems
     uint32_t faults();
+
+    /// Status of the driver for a subsystem. kNotAttached for the clock and buses, which have none
+    DeviceStatus status(Subsystem subsystem);
 
     Imu& imu();
     Magnetometer& magnetometer();

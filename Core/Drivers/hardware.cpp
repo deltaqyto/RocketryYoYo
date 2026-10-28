@@ -176,6 +176,38 @@ uint32_t hardware::faults() {
     return g_faults;
 }
 
+DeviceStatus hardware::status(Subsystem subsystem) {
+    switch (subsystem) {
+        case Subsystem::kImu:
+            return g_imu.status();
+        case Subsystem::kMag:
+            return g_magnetometer.status();
+        case Subsystem::kBarometer:
+            return g_barometer.status();
+        case Subsystem::kGps:
+            return g_gps.status();
+        case Subsystem::kVoltageSense:
+            return g_voltage_sense.status();
+        case Subsystem::kFlash:
+            return g_flash.status();
+        case Subsystem::kSdCard:
+            return g_sd_card.status();
+        case Subsystem::kServo:
+            return g_servo.status();
+        case Subsystem::kPyro:
+            return g_pyro.status();
+        case Subsystem::kRadio:
+            return g_radio.status();
+        case Subsystem::kClock:
+        case Subsystem::kI2c:
+        case Subsystem::kSpi:
+        case Subsystem::kAdc:
+            break;
+    }
+
+    return DeviceStatus::kNotAttached;
+}
+
 Imu& hardware::imu() {
     return g_imu;
 }

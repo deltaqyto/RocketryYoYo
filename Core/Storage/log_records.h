@@ -8,6 +8,7 @@
 
 /*
  * Packet definitions written 1:1 into the log.
+ * In flight, packets reach the log only through flightlog::Head.
  */
 
 namespace flightlog {
@@ -16,12 +17,23 @@ namespace flightlog {
     enum class Record : uint8_t {
         kSession = 1,
         kDeviceChange = 2,
+        kImuSample = 3,
+        kMagSample = 4,
+        kBaroSample = 5,
+        kGpsSolution = 6,
+        kPpsEdge = 7,
+        kBatterySample = 8,
+        kServoSample = 9,
+        kImuIncrement = 10,
     };
 
 
-    extern const uint32_t kCatalogueHash; ///< CRC-32 of this file's text
+    extern const uint32_t kCatalogueHash; ///< Leading 32 bits of the SHA-256 of this file's text, line endings as LF
     extern const uint32_t kCommit; ///< Leading 32 bits of the git commit hash
-    extern const bool kDirty; ///< Built from a tree with uncommitted changes
+    extern const bool kDirty; ///< Was built from a tree with uncommitted changes or untracked files, or without git
+
+// Packed, so each record is exactly as written
+#pragma pack(push, 1)
 
     /// Build identity, generated at build time - used to identify the format of a log, since there is no index or schema stored
     struct Session {
@@ -40,6 +52,92 @@ namespace flightlog {
         uint8_t status; ///< DeviceStatus
     };
 
+    /// ICM-45686 counts
+    struct ImuSample {
+        static constexpr Record kType = Record::kImuSample;
+
+        uint32_t id; ///< Driver sample id
+        int16_t accel[3];
+        int16_t gyro[3];
+        int16_t temperature;
+    };
+
+    /// MMC5983MA counts
+    struct MagSample {
+        static constexpr Record kType = Record::kMagSample;
+
+        uint32_t id; ///< Driver sample id
+        int16_t field[3];
+    };
+
+    /// MS5611 compensated sample
+    struct BaroSample {
+        static constexpr Record kType = Record::kBaroSample;
+
+        uint32_t id; ///< Driver sample id
+        int32_t pressure; ///< Pa
+        int32_t temperature; ///< 1/100 degrees Celsius
+    };
+
+    /// SAM-M8Q solution. Record time is when the message finished arriving
+    struct GpsSolution {
+        static constexpr Record kType = Record::kGpsSolution;
+
+        uint64_t epoch_ticks; ///< Tick at itow_ms. 0 if none
+        uint32_t id; ///< Driver sample id
+        uint32_t itow_ms;
+        int32_t latitude; ///< 1e-7 degrees
+        int32_t longitude; ///< 1e-7 degrees
+        int32_t height_msl; ///< mm
+        int32_t velocity_north; ///< mm/s
+        int32_t velocity_east; ///< mm/s
+        int32_t velocity_down; ///< mm/s
+        uint32_t horizontal_accuracy; ///< mm
+        uint32_t vertical_accuracy; ///< mm
+        uint32_t time_accuracy_ns;
+        uint8_t satellites;
+        uint8_t fix_type; ///< Gps::FixType
+    };
+
+    /// Named PPS edge. Record time is the rising edge
+    struct PpsEdge {
+        static constexpr Record kType = Record::kPpsEdge;
+
+        uint32_t id; ///< Count of edges
+        uint32_t itow_ms; ///< Whole second the edge opened on
+        uint32_t accuracy_ns;
+    };
+
+    /// Battery divider counts
+    struct BatterySample {
+        static constexpr Record kType = Record::kBatterySample;
+
+        uint32_t id; ///< Driver sample id
+        uint16_t voltage_counts;
+        uint16_t average_voltage_counts; ///< Window mean in 1/16 counts
+    };
+
+    /// Servo current and feedback counts
+    struct ServoSample {
+        static constexpr Record kType = Record::kServoSample;
+
+        uint32_t id; ///< Driver sample id
+        uint16_t motor_current_counts;
+        uint16_t feedback_counts;
+    };
+
+    /// 4 consecutive ICM-45686 samples summed, in counts. Record time is of the newest sample
+    struct ImuIncrement {
+        static constexpr Record kType = Record::kImuIncrement;
+
+        uint32_t id; ///< Driver sample id of the newest sample
+        int32_t accel[3];
+        int32_t gyro[3];
+        int32_t temperature;
+    };
+
+#pragma pack(pop)
+
     /// Bytes a packet of that type occupies. 0 if not registered
     constexpr uint16_t payloadBytes(Record type) {
         switch (type) {
@@ -47,6 +145,22 @@ namespace flightlog {
                 return sizeof(Session);
             case Record::kDeviceChange:
                 return sizeof(DeviceChange);
+            case Record::kImuSample:
+                return sizeof(ImuSample);
+            case Record::kMagSample:
+                return sizeof(MagSample);
+            case Record::kBaroSample:
+                return sizeof(BaroSample);
+            case Record::kGpsSolution:
+                return sizeof(GpsSolution);
+            case Record::kPpsEdge:
+                return sizeof(PpsEdge);
+            case Record::kBatterySample:
+                return sizeof(BatterySample);
+            case Record::kServoSample:
+                return sizeof(ServoSample);
+            case Record::kImuIncrement:
+                return sizeof(ImuIncrement);
         }
 
         return 0;

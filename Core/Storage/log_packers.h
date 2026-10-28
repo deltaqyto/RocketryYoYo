@@ -1,0 +1,34 @@
+/**
+ * @file log_packers.h
+ * @brief Log packer definitions
+ */
+#pragma once
+
+#include "barometer.h"
+#include "gps.h"
+#include "imu.h"
+#include "log_records.h"
+#include "magnetometer.h"
+#include "sensing.h"
+#include "servo.h"
+#include "voltage_sense.h"
+
+namespace flightlog {
+
+    ImuSample pack(const Imu::Sample& sample);
+
+    ImuIncrement pack(const sensing::ImuIncrement& increment);
+
+    MagSample pack(const Magnetometer::Sample& sample);
+
+    BaroSample pack(const Barometer::Sample& sample);
+
+    GpsSolution pack(const Gps::Sample& sample);
+
+    PpsEdge pack(const Gps::Pps& pps);
+
+    BatterySample pack(const VoltageSense::Sample& sample);
+
+    ServoSample pack(const Servo::Sample& sample);
+
+} // namespace flightlog

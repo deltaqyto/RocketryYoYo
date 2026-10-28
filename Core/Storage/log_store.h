@@ -15,6 +15,7 @@
  * Pages are written in address order from the base of the region. Each is a PageHeader then whole records, and a page failing its CRC is skipped whole.
  * A record is its type byte, its id, a signed 32 bit tick offset from the page's base_ticks, then its packet.
  * Only wipe() erases.
+ * For flight use, this is to be bound only by flightlog::Head.
  */
 
 namespace flightlog {
