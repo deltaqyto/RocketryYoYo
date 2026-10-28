@@ -1,0 +1,65 @@
+/**
+ * @file fsm.h
+ * @brief Flight state machine
+ */
+#pragma once
+
+#include <stdint.h>
+
+#include "clock.h"
+#include "feed.h"
+
+/*
+ * Defaults to kBoot. Build with -DFSM_START_STATE=<StateId enumerator> to start elsewhere.
+ */
+
+namespace fsm {
+
+    /// In flight order
+    enum class StateId : uint8_t {
+        kBoot,
+        kSelfTest,
+        kCalibration,
+        kArmed,
+        kBoost,
+        kBurnout,
+        kCoast,
+        kApogee,
+        kDrogue,
+        kMain,
+        kLanded,
+        kError,
+
+        kCount,
+    };
+
+    /// One state being entered
+    struct Entry {
+        enum class Cause : uint8_t {
+            kStart, ///< The start state, on the first update()
+            kExit, ///< The previous state's next()
+            kForced, ///< force()
+        };
+
+        uint64_t time_ticks; ///< Start of the pass it was entered on
+        StateId state;
+        StateId previous; ///< Same as state for kStart
+        Cause cause;
+    };
+
+    using EntryFeed = Feed<Entry, 8>;
+
+    /// Try to make a state transition, then run the active state. Call once per loop
+    void update(const clock::Tick& tick);
+
+    /// Enter target on the next update(). Re-runs entry() if target is active. False if out of range
+    bool force(StateId target);
+
+    StateId active();
+
+    /// Lowercase state name. "?" if out of range
+    const char* name(StateId state);
+
+    const EntryFeed& entries();
+
+} // namespace fsm
