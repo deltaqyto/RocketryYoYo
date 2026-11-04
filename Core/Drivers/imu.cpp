@@ -100,7 +100,6 @@ namespace {
     constexpr float kTemperatureCountsPerC = 128.0f;
     constexpr float kTemperatureZeroC = 25.0f;
 
-    constexpr int32_t kCountsPerRange = 32768;
 
     /// Per datasheet, 400 us is sufficient
     constexpr uint32_t kResetDelayUs = 2000;

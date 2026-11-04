@@ -24,6 +24,9 @@ public:
     static constexpr float kAccelRangeMps2 = 313.81f;
     static constexpr float kGyroRangeRps = 69.81f;
 
+    /// Counts that full scale stands for
+    static constexpr int32_t kCountsPerRange = 32768;
+
     /// Output rate of both sensors
     static constexpr uint16_t kSampleRateHz = 3200;
 

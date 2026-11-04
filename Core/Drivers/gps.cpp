@@ -208,8 +208,8 @@ bool Gps::attach(i2c::Bus bus) {
 
     attached_ = true;
 
-    // Nothing is dated until an edge has been named, and the receiver puts out no edge before it holds time
-    status_ = DeviceStatus::kTimingLost;
+    // A receiver still trying to acquire is fine. Lock is read per sample from epoch_ticks and type
+    status_ = DeviceStatus::kOk;
 
     return true;
 }
@@ -603,7 +603,7 @@ void Gps::decode() {
     placeEpoch(itow_ms, accuracy_ns);
     samples_.push(sample_);
 
-    status_ = (sample_.epoch_ticks != 0) ? DeviceStatus::kOk : DeviceStatus::kTimingLost;
+    status_ = DeviceStatus::kOk;
 }
 
 void Gps::placeEpoch(uint32_t itow_ms, uint32_t accuracy_ns) {
