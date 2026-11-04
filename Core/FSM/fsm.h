@@ -33,6 +33,12 @@ namespace fsm {
         kCount,
     };
 
+    /// State exit information
+    struct Exit {
+        StateId target;
+        uint8_t code = 0; ///< Meaning is set by the state that is leaving
+    };
+
     /// One state being entered
     struct Entry {
         enum class Cause : uint8_t {
@@ -45,6 +51,7 @@ namespace fsm {
         StateId state;
         StateId previous; ///< Same as state for kStart
         Cause cause;
+        uint8_t code; ///< Exit::code for kExit, otherwise 0
     };
 
     using EntryFeed = Feed<Entry, 8>;

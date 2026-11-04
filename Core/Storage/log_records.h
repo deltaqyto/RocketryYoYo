@@ -25,6 +25,7 @@ namespace flightlog {
         kBatterySample = 8,
         kServoSample = 9,
         kImuIncrement = 10,
+        kStateEntry = 11,
     };
 
 
@@ -136,6 +137,15 @@ namespace flightlog {
         int32_t temperature;
     };
 
+    /// FSM entered a state
+    struct StateEntry {
+        static constexpr Record kType = Record::kStateEntry;
+
+        uint8_t state; ///< fsm::StateId
+        uint8_t previous; ///< fsm::StateId. Same as state for kStart
+        uint8_t cause; ///< fsm::Entry::Cause
+        uint8_t code; ///< fsm::Exit::code for kExit, otherwise 0. Meaning is set by the state left
+    };
 #pragma pack(pop)
 
     /// Bytes a packet of that type occupies. 0 if not registered
@@ -161,6 +171,8 @@ namespace flightlog {
                 return sizeof(ServoSample);
             case Record::kImuIncrement:
                 return sizeof(ImuIncrement);
+            case Record::kStateEntry:
+                return sizeof(StateEntry);
         }
 
         return 0;

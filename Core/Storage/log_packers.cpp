@@ -109,3 +109,14 @@ flightlog::ServoSample flightlog::pack(const Servo::Sample& sample) {
 
     return packet;
 }
+
+flightlog::StateEntry flightlog::pack(const fsm::Entry& entry) {
+    StateEntry packet = {};
+
+    packet.state = static_cast<uint8_t>(entry.state);
+    packet.previous = static_cast<uint8_t>(entry.previous);
+    packet.cause = static_cast<uint8_t>(entry.cause);
+    packet.code = entry.code;
+
+    return packet;
+}

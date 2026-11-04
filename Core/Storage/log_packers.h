@@ -5,6 +5,7 @@
 #pragma once
 
 #include "barometer.h"
+#include "fsm.h"
 #include "gps.h"
 #include "imu.h"
 #include "log_records.h"
@@ -31,4 +32,5 @@ namespace flightlog {
 
     ServoSample pack(const Servo::Sample& sample);
 
+    StateEntry pack(const fsm::Entry& entry);
 } // namespace flightlog

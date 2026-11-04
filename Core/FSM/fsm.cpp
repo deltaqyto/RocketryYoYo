@@ -90,6 +90,7 @@ namespace {
     StateId g_active = kStartState;
     StateId g_previous = kStartState;
     Entry::Cause g_cause = Entry::Cause::kStart;
+    uint8_t g_code = 0;
 
     // Runs the entry of the start state on the first pass
     bool g_entry_pending = true;
@@ -102,10 +103,11 @@ namespace {
         return kSlots[static_cast<size_t>(state)];
     }
 
-    void enter(StateId target, Entry::Cause cause) {
+    void enter(StateId target, Entry::Cause cause, uint8_t code) {
         g_previous = g_active;
         g_active = target;
         g_cause = cause;
+        g_code = code;
         g_entry_pending = true;
     }
 
@@ -113,13 +115,13 @@ namespace {
 
 void fsm::update(const clock::Tick& tick) {
     if (g_forced.has_value()) {
-        enter(*g_forced, Entry::Cause::kForced);
+        enter(*g_forced, Entry::Cause::kForced, 0);
         g_forced.reset();
     } else if (!g_entry_pending) {
-        const std::optional<StateId> target = slotOf(g_active).state->next(tick);
+        const std::optional<Exit> exit = slotOf(g_active).state->next(tick);
 
-        if (target.has_value() && valid(*target)) {
-            enter(*target, Entry::Cause::kExit);
+        if (exit.has_value() && valid(exit->target)) {
+            enter(exit->target, Entry::Cause::kExit, exit->code);
         }
     }
 
@@ -127,7 +129,7 @@ void fsm::update(const clock::Tick& tick) {
 
     if (g_entry_pending) {
         g_entry_pending = false;
-        g_entries.push({tick.now_ticks, g_active, g_previous, g_cause});
+        g_entries.push({tick.now_ticks, g_active, g_previous, g_cause, g_code});
         active.entry(tick);
     }
 
