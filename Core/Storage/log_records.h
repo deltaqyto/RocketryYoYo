@@ -26,6 +26,7 @@ namespace flightlog {
         kServoSample = 9,
         kImuIncrement = 10,
         kStateEntry = 11,
+        kPyroEvent = 12,
     };
 
 
@@ -146,6 +147,15 @@ namespace flightlog {
         uint8_t cause; ///< fsm::Entry::Cause
         uint8_t code; ///< fsm::Exit::code for kExit, otherwise 0. Meaning is set by the state left
     };
+
+    /// Charge firing or reset event
+    struct PyroEvent {
+        static constexpr Record kType = Record::kPyroEvent;
+
+        uint8_t type; ///< pyro_control::Event::Type
+        uint8_t charge; ///< pyro_control::Charge. kFired only
+    };
+
 #pragma pack(pop)
 
     /// Bytes a packet of that type occupies. 0 if not registered
@@ -173,6 +183,8 @@ namespace flightlog {
                 return sizeof(ImuIncrement);
             case Record::kStateEntry:
                 return sizeof(StateEntry);
+            case Record::kPyroEvent:
+                return sizeof(PyroEvent);
         }
 
         return 0;

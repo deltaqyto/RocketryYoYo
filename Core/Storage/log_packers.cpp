@@ -120,3 +120,12 @@ flightlog::StateEntry flightlog::pack(const fsm::Entry& entry) {
 
     return packet;
 }
+
+flightlog::PyroEvent flightlog::pack(const pyro_control::Event& event) {
+    PyroEvent packet = {};
+
+    packet.type = static_cast<uint8_t>(event.type);
+    packet.charge = static_cast<uint8_t>(event.charge);
+
+    return packet;
+}

@@ -10,6 +10,7 @@
 #include "imu.h"
 #include "log_records.h"
 #include "magnetometer.h"
+#include "pyro_control.h"
 #include "sensing.h"
 #include "servo.h"
 #include "voltage_sense.h"
@@ -33,4 +34,7 @@ namespace flightlog {
     ServoSample pack(const Servo::Sample& sample);
 
     StateEntry pack(const fsm::Entry& entry);
+
+    PyroEvent pack(const pyro_control::Event& event);
+
 } // namespace flightlog
