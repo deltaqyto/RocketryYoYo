@@ -8,6 +8,7 @@
 
 #include <optional>
 
+#include "device_modes.h"
 #include "states/apogee.h"
 #include "states/armed.h"
 #include "states/boost.h"
@@ -27,6 +28,7 @@
 
 namespace {
 
+    using device_modes::Mode;
     using fsm::Entry;
     using fsm::StateId;
 
@@ -57,21 +59,22 @@ namespace {
         StateId id;
         const char* name;
         fsm::StateBase* state;
+        Mode mode; ///< Devices' mode for as long as the state is active
     };
 
     constexpr Slot kSlots[] = {
-        {StateId::kBoot, "boot", &g_boot},
-        {StateId::kSelfTest, "self_test", &g_self_test},
-        {StateId::kCalibration, "calibration", &g_calibration},
-        {StateId::kArmed, "armed", &g_armed},
-        {StateId::kBoost, "boost", &g_boost},
-        {StateId::kBurnout, "burnout", &g_burnout},
-        {StateId::kCoast, "coast", &g_coast},
-        {StateId::kApogee, "apogee", &g_apogee},
-        {StateId::kDrogue, "drogue", &g_drogue},
-        {StateId::kMain, "main", &g_main},
-        {StateId::kLanded, "landed", &g_landed},
-        {StateId::kError, "error", &g_error},
+        {StateId::kBoot, "boot", &g_boot, Mode::kStartup},
+        {StateId::kSelfTest, "self_test", &g_self_test, Mode::kStartup},
+        {StateId::kCalibration, "calibration", &g_calibration, Mode::kCalibration},
+        {StateId::kArmed, "armed", &g_armed, Mode::kPad},
+        {StateId::kBoost, "boost", &g_boost, Mode::kAscent},
+        {StateId::kBurnout, "burnout", &g_burnout, Mode::kAscent},
+        {StateId::kCoast, "coast", &g_coast, Mode::kAscent},
+        {StateId::kApogee, "apogee", &g_apogee, Mode::kDescent},
+        {StateId::kDrogue, "drogue", &g_drogue, Mode::kDescent},
+        {StateId::kMain, "main", &g_main, Mode::kDescent},
+        {StateId::kLanded, "landed", &g_landed, Mode::kLanded},
+        {StateId::kError, "error", &g_error, Mode::kFault},
     };
 
     static_assert(sizeof(kSlots) / sizeof(kSlots[0]) == kStateCount, "kSlots needs one row per StateId");
@@ -130,6 +133,7 @@ void fsm::update(const clock::Tick& tick) {
     if (g_entry_pending) {
         g_entry_pending = false;
         g_entries.push({tick.now_ticks, g_active, g_previous, g_cause, g_code});
+        device_modes::set(slotOf(g_active).mode);
         active.entry(tick);
     }
 
