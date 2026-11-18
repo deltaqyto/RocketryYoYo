@@ -9,7 +9,10 @@
 namespace fsm::states {
 
     // Terminal
+    // TODO confirm data transfer completion
     class Landed : public StateBase {
+    public:
+        void entry(const clock::Tick& tick) override;
     };
 
 } // namespace fsm::states

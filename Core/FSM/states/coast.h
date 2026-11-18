@@ -4,16 +4,30 @@
  */
 #pragma once
 
+#include "detectors/apogee_detector.h"
+#include "flight.h"
 #include "state_base.h"
 
 namespace fsm::states {
 
+    /// Coast until apogee detection or timeout
     class Coast : public StateBase {
     public:
-        std::optional<StateId> next(const clock::Tick& tick) override;
+        /// Exit::code
+        enum ExitCode : uint8_t {
+            kPastApogee,
+            kApogeeOverdue,
+        };
+
+        void entry(const clock::Tick& tick) override;
+
+        void loop(const clock::Tick& tick) override;
+
+        std::optional<Exit> next(const clock::Tick& tick) override;
 
     private:
-        bool pastApogee(const clock::Tick& tick);
+        flight::StepReader steps_;
+        detectors::Apogee apogee_;
     };
 
 } // namespace fsm::states

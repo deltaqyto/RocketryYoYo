@@ -4,14 +4,12 @@
  */
 #include "apogee.h"
 
-std::optional<fsm::StateId> fsm::states::Apogee::next(const clock::Tick& tick) {
-    if (drogueDeployed(tick)) {
-        return StateId::kDrogue;
-    }
+#include "pyro_control.h"
 
-    return std::nullopt;
+void fsm::states::Apogee::entry(const clock::Tick& tick) {
+    pyro_control::fire(tick, pyro_control::Charge::kDrogue);
 }
 
-bool fsm::states::Apogee::drogueDeployed(const clock::Tick&) {
-    return false;  // TODO: drogue charge fired
+std::optional<fsm::Exit> fsm::states::Apogee::next(const clock::Tick&) {
+    return Exit{StateId::kDrogueDescent};
 }

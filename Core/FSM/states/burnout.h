@@ -8,12 +8,12 @@
 
 namespace fsm::states {
 
+    /// Mark burnout, arm pyros, activate science package
     class Burnout : public StateBase {
     public:
-        std::optional<StateId> next(const clock::Tick& tick) override;
+        void entry(const clock::Tick& tick) override;
 
-    private:
-        bool coasting(const clock::Tick& tick);
+        std::optional<Exit> next(const clock::Tick& tick) override;
     };
 
 } // namespace fsm::states

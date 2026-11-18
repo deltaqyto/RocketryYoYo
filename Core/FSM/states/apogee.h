@@ -8,12 +8,13 @@
 
 namespace fsm::states {
 
+    /// Fire drogue and mark apogee event
+    // TODO should fit data around a small window to determine exact apogee
     class Apogee : public StateBase {
     public:
-        std::optional<StateId> next(const clock::Tick& tick) override;
+        void entry(const clock::Tick& tick) override;
 
-    private:
-        bool drogueDeployed(const clock::Tick& tick);
+        std::optional<Exit> next(const clock::Tick& tick) override;
     };
 
 } // namespace fsm::states

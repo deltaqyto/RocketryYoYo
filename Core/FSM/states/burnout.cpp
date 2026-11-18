@@ -4,14 +4,15 @@
  */
 #include "burnout.h"
 
-std::optional<fsm::StateId> fsm::states::Burnout::next(const clock::Tick& tick) {
-    if (coasting(tick)) {
-        return StateId::kCoast;
-    }
+#include "hardware.h"
 
-    return std::nullopt;
+void fsm::states::Burnout::entry(const clock::Tick&) {
+    // Arm if not already done earlier
+    hardware::pyro().arm();
+
+    // TODO activate science package
 }
 
-bool fsm::states::Burnout::coasting(const clock::Tick&) {
-    return false;  // TODO: thrust has not resumed
+std::optional<fsm::Exit> fsm::states::Burnout::next(const clock::Tick&) {
+    return Exit{StateId::kCoast};
 }

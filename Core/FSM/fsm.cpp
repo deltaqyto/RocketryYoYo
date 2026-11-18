@@ -12,19 +12,14 @@
 #include "states/apogee.h"
 #include "states/armed.h"
 #include "states/boost.h"
-#include "states/boot.h"
 #include "states/burnout.h"
 #include "states/calibration.h"
 #include "states/coast.h"
-#include "states/drogue_chute.h"
+#include "states/drogue_descent.h"
 #include "states/error.h"
 #include "states/landed.h"
-#include "states/main_chute.h"
-#include "states/self_test.h"
-
-#ifndef FSM_START_STATE
-#define FSM_START_STATE kBoot
-#endif
+#include "states/main_deployment.h"
+#include "states/main_descent.h"
 
 namespace {
 
@@ -38,20 +33,19 @@ namespace {
         return static_cast<size_t>(state) < kStateCount;
     }
 
-    constexpr StateId kStartState = StateId::FSM_START_STATE;
+#ifdef FSM_START_STATE
+    static_assert(valid(StateId::FSM_START_STATE), "FSM_START_STATE must name a state");
+#endif
 
-    static_assert(valid(kStartState), "FSM_START_STATE must name a state");
-
-    fsm::states::Boot g_boot;
-    fsm::states::SelfTest g_self_test;
     fsm::states::Calibration g_calibration;
     fsm::states::Armed g_armed;
     fsm::states::Boost g_boost;
     fsm::states::Burnout g_burnout;
     fsm::states::Coast g_coast;
     fsm::states::Apogee g_apogee;
-    fsm::states::DrogueChute g_drogue;
-    fsm::states::MainChute g_main;
+    fsm::states::DrogueDescent g_drogue_descent;
+    fsm::states::MainDeployment g_main;
+    fsm::states::MainDescent g_main_descent;
     fsm::states::Landed g_landed;
     fsm::states::Error g_error;
 
@@ -63,16 +57,15 @@ namespace {
     };
 
     constexpr Slot kSlots[] = {
-        {StateId::kBoot, "boot", &g_boot, Mode::kStartup},
-        {StateId::kSelfTest, "self_test", &g_self_test, Mode::kStartup},
         {StateId::kCalibration, "calibration", &g_calibration, Mode::kCalibration},
         {StateId::kArmed, "armed", &g_armed, Mode::kPad},
         {StateId::kBoost, "boost", &g_boost, Mode::kAscent},
         {StateId::kBurnout, "burnout", &g_burnout, Mode::kAscent},
         {StateId::kCoast, "coast", &g_coast, Mode::kAscent},
         {StateId::kApogee, "apogee", &g_apogee, Mode::kDescent},
-        {StateId::kDrogue, "drogue", &g_drogue, Mode::kDescent},
+        {StateId::kDrogueDescent, "drogue_descent", &g_drogue_descent, Mode::kDescent},
         {StateId::kMain, "main", &g_main, Mode::kDescent},
+        {StateId::kMainDescent, "main_descent", &g_main_descent, Mode::kDescent},
         {StateId::kLanded, "landed", &g_landed, Mode::kLanded},
         {StateId::kError, "error", &g_error, Mode::kFault},
     };
@@ -90,8 +83,9 @@ namespace {
 
     static_assert(slotsInEnumOrder(), "kSlots rows must follow StateId order");
 
-    StateId g_active = kStartState;
-    StateId g_previous = kStartState;
+    // Default to error state if not specifically pointed at a start state
+    StateId g_active = StateId::kError;
+    StateId g_previous = StateId::kError;
     Entry::Cause g_cause = Entry::Cause::kStart;
     uint8_t g_code = 0;
 
@@ -115,6 +109,20 @@ namespace {
     }
 
 } // namespace
+
+bool fsm::start(StateId target) {
+#ifdef FSM_START_STATE
+    target = StateId::FSM_START_STATE;
+#endif
+
+    if (!valid(target)) {
+        return false;
+    }
+
+    g_active = target;
+    g_previous = target;
+    return true;
+}
 
 void fsm::update(const clock::Tick& tick) {
     if (g_forced.has_value()) {

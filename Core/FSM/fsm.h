@@ -10,23 +10,22 @@
 #include "feed.h"
 
 /*
- * Defaults to kBoot. Build with -DFSM_START_STATE=<StateId enumerator> to start elsewhere.
+ * Build with -DFSM_START_STATE=<StateId enumerator> to override start().
  */
 
 namespace fsm {
 
     /// In flight order
     enum class StateId : uint8_t {
-        kBoot,
-        kSelfTest,
         kCalibration,
         kArmed,
         kBoost,
         kBurnout,
         kCoast,
         kApogee,
-        kDrogue,
+        kDrogueDescent,
         kMain,
+        kMainDescent,
         kLanded,
         kError,
 
@@ -55,6 +54,9 @@ namespace fsm {
     };
 
     using EntryFeed = Feed<Entry, 8>;
+
+    /// Name the state the first update() enters. Must be called. kError if never called. False if out of range
+    bool start(StateId target);
 
     /// Try to make a state transition, then run the active state. Call once per loop
     void update(const clock::Tick& tick);

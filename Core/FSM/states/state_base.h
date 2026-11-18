@@ -17,12 +17,12 @@ namespace fsm {
         virtual void entry(const clock::Tick&) {
         }
 
-        /// Run once every iteration in state. Skipped on entry iterations
+        /// Run once every iteration in state. Runs after entry() on entry iterations
         virtual void loop(const clock::Tick&) {
         }
 
         /// State to move into, or std::nullopt to stay. Skipped on entry iterations
-        virtual std::optional<StateId> next(const clock::Tick&) {
+        virtual std::optional<Exit> next(const clock::Tick&) {
             return std::nullopt;
         }
 

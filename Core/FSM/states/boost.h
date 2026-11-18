@@ -4,16 +4,30 @@
  */
 #pragma once
 
+#include "detectors/burnout_detector.h"
+#include "flight.h"
 #include "state_base.h"
 
 namespace fsm::states {
 
     class Boost : public StateBase {
     public:
-        std::optional<StateId> next(const clock::Tick& tick) override;
+        /// Exit::code
+        enum ExitCode : uint8_t {
+            kThrustEnded,
+            kBurnTimedOut,
+            kApogeeOverdue,
+        };
+
+        void entry(const clock::Tick& tick) override;
+
+        void loop(const clock::Tick& tick) override;
+
+        std::optional<Exit> next(const clock::Tick& tick) override;
 
     private:
-        bool burnedOut(const clock::Tick& tick);
+        flight::StepReader steps_;
+        detectors::Burnout burnout_;
     };
 
 } // namespace fsm::states
