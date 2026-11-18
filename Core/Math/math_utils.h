@@ -71,6 +71,9 @@ inline Vec3 operator*(const Mat3& m, Vec3 v) {
 
 Mat3 operator*(const Mat3& a, const Mat3& b);
 
+/// a_from_c = a_from_b * b_from_c
+Quat operator*(const Quat& a, const Quat& b);
+
 namespace vec3 {
 
     inline float dot(Vec3 a, Vec3 b) {
@@ -144,3 +147,26 @@ namespace mat3 {
     Mat3 diagonal(Vec3 scale);
 
 } // namespace mat3
+
+namespace quat {
+
+    inline constexpr Quat kIdentity{1.0f, 0.0f, 0.0f, 0.0f};
+
+    /// Conjugate
+    inline Quat conjugate(const Quat& q) {
+        return {q.w, -q.x, -q.y, -q.z};
+    }
+
+    /// Unit quaternion along q
+    Quat normalise(const Quat& q);
+
+    /// Rotation by a rotation vector, where length is the angle in radians
+    Quat fromRotationVector(Vec3 rotation_rad);
+
+    /// Same rotation as a matrix
+    Mat3 toMat3(const Quat& q);
+
+    /// Same rotation as a quaternion. The matrix must be orthonormal
+    Quat fromMat3(const Mat3& m);
+
+} // namespace quat

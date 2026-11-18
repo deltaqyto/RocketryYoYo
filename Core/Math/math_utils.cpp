@@ -22,6 +22,15 @@ Mat3 operator*(const Mat3& a, const Mat3& b) {
     return out;
 }
 
+Quat operator*(const Quat& a, const Quat& b) {
+    return {
+        a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+        a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+        a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+        a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+    };
+}
+
 Mat3 mat3::transpose(const Mat3& m) {
     Mat3 out = {};
     for (int row = 0; row < 3; ++row) {
@@ -106,4 +115,54 @@ Mat3 mat3::fromAxes(Vec3 x, Vec3 y, Vec3 z) {
 
 Mat3 mat3::diagonal(Vec3 scale) {
     return {{{scale.x, 0.0f, 0.0f}, {0.0f, scale.y, 0.0f}, {0.0f, 0.0f, scale.z}}};
+}
+
+Quat quat::normalise(const Quat& q) {
+    const float scale = 1.0f / sqrtf(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z);
+    return {q.w * scale, q.x * scale, q.y * scale, q.z * scale};
+}
+
+Quat quat::fromRotationVector(Vec3 rotation_rad) {
+    const float angle_squared = vec3::lengthSquared(rotation_rad);
+
+    // A series below 0.1 rad can be approximated
+    if (angle_squared < 0.01f) {
+        const float scale = 0.5f - angle_squared / 48.0f;
+        return {1.0f - angle_squared / 8.0f, rotation_rad.x * scale, rotation_rad.y * scale, rotation_rad.z * scale};
+    }
+
+    const float angle = sqrtf(angle_squared);
+    const float scale = sinf(0.5f * angle) / angle;
+    return {cosf(0.5f * angle), rotation_rad.x * scale, rotation_rad.y * scale, rotation_rad.z * scale};
+}
+
+Mat3 quat::toMat3(const Quat& q) {
+    return {{
+        {1.0f - 2.0f * (q.y * q.y + q.z * q.z), 2.0f * (q.x * q.y - q.w * q.z), 2.0f * (q.x * q.z + q.w * q.y)},
+        {2.0f * (q.x * q.y + q.w * q.z), 1.0f - 2.0f * (q.x * q.x + q.z * q.z), 2.0f * (q.y * q.z - q.w * q.x)},
+        {2.0f * (q.x * q.z - q.w * q.y), 2.0f * (q.y * q.z + q.w * q.x), 1.0f - 2.0f * (q.x * q.x + q.y * q.y)},
+    }};
+}
+
+Quat quat::fromMat3(const Mat3& m) {
+    const float trace = m.m[0][0] + m.m[1][1] + m.m[2][2];
+
+    // Divide by the largest component, since the others are found relative to it
+    if (trace > 0.0f) {
+        const float s = 2.0f * sqrtf(1.0f + trace);
+        return normalise({0.25f * s, (m.m[2][1] - m.m[1][2]) / s, (m.m[0][2] - m.m[2][0]) / s, (m.m[1][0] - m.m[0][1]) / s});
+    }
+
+    if (m.m[0][0] > m.m[1][1] && m.m[0][0] > m.m[2][2]) {
+        const float s = 2.0f * sqrtf(1.0f + m.m[0][0] - m.m[1][1] - m.m[2][2]);
+        return normalise({(m.m[2][1] - m.m[1][2]) / s, 0.25f * s, (m.m[0][1] + m.m[1][0]) / s, (m.m[0][2] + m.m[2][0]) / s});
+    }
+
+    if (m.m[1][1] > m.m[2][2]) {
+        const float s = 2.0f * sqrtf(1.0f + m.m[1][1] - m.m[0][0] - m.m[2][2]);
+        return normalise({(m.m[0][2] - m.m[2][0]) / s, (m.m[0][1] + m.m[1][0]) / s, 0.25f * s, (m.m[1][2] + m.m[2][1]) / s});
+    }
+
+    const float s = 2.0f * sqrtf(1.0f + m.m[2][2] - m.m[0][0] - m.m[1][1]);
+    return normalise({(m.m[1][0] - m.m[0][1]) / s, (m.m[0][2] + m.m[2][0]) / s, (m.m[1][2] + m.m[2][1]) / s, 0.25f * s});
 }
