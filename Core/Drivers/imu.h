@@ -12,6 +12,7 @@
 #include "device_types.h"
 #include "feed.h"
 #include "math_types.h"
+#include "sensor_calibration.h"
 #include "spi.h"
 
 /// 16 bit 6 axis acceleration and angular rate readings, collected a batch at a time
@@ -95,6 +96,21 @@ public:
     /// Convert a sample into a reading
     Reading reading(Sample sample) const;
 
+    /// Raw reading()
+    Reading raw(Sample sample) const;
+
+    /// Set corrections
+    void setCorrection(const calibration::Accel& accel, const calibration::GyroThermal& thermal, const calibration::GyroScale& scale);
+
+    /// Apply correction to an acceleration in m/s^2
+    Vec3 correctAccel(Vec3 accel) const;
+
+    /// Apply correction to a rate in rad/s
+    Vec3 correctGyro(Vec3 gyro, float temperature_c) const;
+
+    /// Convert temp in counts to deg C
+    static float temperatureC(float counts);
+
 private:
     bool writeRegister(uint8_t reg, uint8_t value);
     bool readBytes(uint8_t reg, uint8_t* data, uint16_t length);
@@ -130,6 +146,10 @@ private:
 
     Sample sample_ = {};
     SampleFeed samples_;
+
+    calibration::Accel accel_correction_ = {};
+    calibration::GyroThermal gyro_thermal_ = {};
+    calibration::GyroScale gyro_scale_ = {};
 
     uint8_t batch_[kBatchPackets * kPacketBytes] = {};
 

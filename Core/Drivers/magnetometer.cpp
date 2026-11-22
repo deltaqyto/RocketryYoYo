@@ -252,6 +252,18 @@ Magnetometer::Reading Magnetometer::reading() const {
 }
 
 Magnetometer::Reading Magnetometer::reading(Sample sample) const {
+    Reading out = raw(sample);
+
+    out.field = calibration::correct(correction_.axes, out.field);
+
+    return out;
+}
+
+void Magnetometer::setCorrection(const calibration::Field& field) {
+    correction_ = field;
+}
+
+Magnetometer::Reading Magnetometer::raw(Sample sample) const {
     // Scale is centered on kNullCounts
     const float scale = kRangeT / static_cast<float>(kNullCounts);
 

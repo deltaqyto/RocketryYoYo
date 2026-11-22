@@ -85,6 +85,12 @@ public:
 
     Reading reading(Sample sample) const;
 
+    /// Raw reading()
+    Reading raw(Sample sample) const;
+
+    /// Amplifier output at no current
+    void setCurrentZero(float amps);
+
 private:
     /// Start motor pwm output. False if the timer is misconfigured or will not start
     bool startPwm();
@@ -109,6 +115,8 @@ private:
 
     uint32_t sample_interval_ticks_ = 0;
     uint32_t stall_ticks_ = 0;
+
+    float current_zero_a_ = 0.0f;
 
     uint16_t pulse_us_ = kPulseMaxUs;
 

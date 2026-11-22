@@ -323,13 +323,40 @@ Imu::Reading Imu::reading() const {
 }
 
 Imu::Reading Imu::reading(Sample sample) const {
+    Reading out = raw(sample);
+
+    out.accel = correctAccel(out.accel);
+    out.gyro = correctGyro(out.gyro, out.temperature);
+
+    return out;
+}
+
+void Imu::setCorrection(const calibration::Accel& accel, const calibration::GyroThermal& thermal, const calibration::GyroScale& scale) {
+    accel_correction_ = accel;
+    gyro_thermal_ = thermal;
+    gyro_scale_ = scale;
+}
+
+Vec3 Imu::correctAccel(Vec3 accel) const {
+    return calibration::correct(accel_correction_.axes, accel);
+}
+
+Vec3 Imu::correctGyro(Vec3 gyro, float temperature_c) const {
+    return gyro_scale_.scale * (gyro - gyro_thermal_.bias - calibration::driftAt(gyro_thermal_.drift, temperature_c));
+}
+
+float Imu::temperatureC(float counts) {
+    return (counts / kTemperatureCountsPerC) + kTemperatureZeroC;
+}
+
+Imu::Reading Imu::raw(Sample sample) const {
     const float accel_scale = kAccelRangeMps2 / static_cast<float>(kCountsPerRange);
     const float gyro_scale = kGyroRangeRps / static_cast<float>(kCountsPerRange);
 
     return {sample.time_ticks, sample.id,
         {static_cast<float>(sample.accel[0]) * accel_scale, static_cast<float>(sample.accel[1]) * accel_scale, static_cast<float>(sample.accel[2]) * accel_scale},
         {static_cast<float>(sample.gyro[0]) * gyro_scale, static_cast<float>(sample.gyro[1]) * gyro_scale, static_cast<float>(sample.gyro[2]) * gyro_scale},
-        (static_cast<float>(sample.temperature) / kTemperatureCountsPerC) + kTemperatureZeroC};
+        temperatureC(static_cast<float>(sample.temperature))};
 }
 
 bool Imu::writeRegister(uint8_t reg, uint8_t value) {

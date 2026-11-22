@@ -213,6 +213,23 @@ Servo::Reading Servo::reading() const {
 }
 
 Servo::Reading Servo::reading(Sample sample) const {
+    Reading out = raw(sample);
+
+    out.motor_current -= current_zero_a_;
+
+    // The amplifier is unidirectional, so clamp >= 0
+    if (out.motor_current < 0.0f) {
+        out.motor_current = 0.0f;
+    }
+
+    return out;
+}
+
+void Servo::setCurrentZero(float amps) {
+    current_zero_a_ = amps;
+}
+
+Servo::Reading Servo::raw(Sample sample) const {
     const float motor_current = adc::volts(sample.motor_current_counts) / (kCurrentGain * kShuntOhms);
     const float feedback = static_cast<float>(sample.feedback_counts) / static_cast<float>(adc::kFullScale);
 

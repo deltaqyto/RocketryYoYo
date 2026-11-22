@@ -12,6 +12,7 @@
 #include "device_types.h"
 #include "feed.h"
 #include "math_types.h"
+ #include "sensor_calibration.h"
 #include "spi.h"
 
 /// 16 bit 3 axis magnetic field readings
@@ -111,6 +112,12 @@ public:
     /// Convert a sample into a reading
     Reading reading(Sample sample) const;
 
+    /// Raw reading()
+    Reading raw(Sample sample) const;
+
+    /// Set corrections
+    void setCorrection(const calibration::Field& field);
+
 private:
     /// Determine device config matching requirements
     bool resolve();
@@ -131,6 +138,8 @@ private:
 
     Sample sample_ = {};
     SampleFeed samples_;
+
+    calibration::Field correction_ = {};
 
     volatile uint64_t ready_ticks_ = 0;
     volatile uint32_t ready_count_ = 0;
