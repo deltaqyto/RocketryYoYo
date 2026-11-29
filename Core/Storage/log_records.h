@@ -27,6 +27,8 @@ namespace flightlog {
         kImuIncrement = 10,
         kStateEntry = 11,
         kPyroEvent = 12,
+        kCalibrationChunk = 13,
+        kCalibrationRun = 14,
     };
 
 
@@ -85,7 +87,7 @@ namespace flightlog {
     struct GpsSolution {
         static constexpr Record kType = Record::kGpsSolution;
 
-        uint64_t epoch_ticks; ///< Tick at itow_ms. 0 if none
+        uint64_t epoch_ticks; ///< Gps::Sample::epoch_ticks
         uint32_t id; ///< Driver sample id
         uint32_t itow_ms;
         int32_t latitude; ///< 1e-7 degrees
@@ -143,9 +145,9 @@ namespace flightlog {
         static constexpr Record kType = Record::kStateEntry;
 
         uint8_t state; ///< fsm::StateId
-        uint8_t previous; ///< fsm::StateId. Same as state for kStart
+        uint8_t previous; ///< fsm::Entry::previous
         uint8_t cause; ///< fsm::Entry::Cause
-        uint8_t code; ///< fsm::Exit::code for kExit, otherwise 0. Meaning is set by the state left
+        uint8_t code; ///< fsm::Entry::code
     };
 
     /// Charge firing or reset event
@@ -153,7 +155,32 @@ namespace flightlog {
         static constexpr Record kType = Record::kPyroEvent;
 
         uint8_t type; ///< pyro_control::Event::Type
-        uint8_t charge; ///< pyro_control::Charge. kFired only
+        uint8_t charge; ///< pyro_control::Event::charge
+    };
+
+    /// Part of one stored calibration record, as it was applied
+    struct CalibrationChunk {
+        static constexpr Record kType = Record::kCalibrationChunk;
+
+        static constexpr uint8_t kFigureBytes = 48;
+
+        uint16_t record; ///< config::RecordId
+        uint8_t version; ///< Layout of the record
+        uint8_t source; ///< config::Source
+        uint16_t offset; ///< Of figures[0] within the record
+        uint16_t record_bytes;
+        uint8_t figures[kFigureBytes]; ///< Zero past the end of the record
+    };
+
+    /// Pad conditions as they were applied. Record time is when they were taken
+    struct CalibrationRun {
+        static constexpr Record kType = Record::kCalibrationRun;
+
+        float gyro_zero[3]; ///< rad/s in IMU axes
+        float gyro_zero_c;
+        float pad_pressure_pa;
+        float pad_temperature_c;
+        uint8_t temperature_supplied; ///< 1 if pad_temperature_c was supplied from outside, 0 if read from the barometer
     };
 
 #pragma pack(pop)
@@ -185,6 +212,10 @@ namespace flightlog {
                 return sizeof(StateEntry);
             case Record::kPyroEvent:
                 return sizeof(PyroEvent);
+            case Record::kCalibrationChunk:
+                return sizeof(CalibrationChunk);
+            case Record::kCalibrationRun:
+                return sizeof(CalibrationRun);
         }
 
         return 0;

@@ -12,6 +12,7 @@
 #include "clock.h"
 #include "feed.h"
 #include "imu.h"
+#include "sensor_calibration.h"
 
 namespace fsm::flight {
 
@@ -25,7 +26,8 @@ namespace fsm::flight {
         /// Has a whole window has been gathered?
         bool complete() const;
 
-        // TODO: the calibration run data is required here and should be built from the window's means
+        /// Survey window means. Only usable once complete()
+        calibration::Run run() const;
 
     private:
         bool still(const Imu::Reading& reading) const;

@@ -17,6 +17,7 @@ namespace fsm::states {
             kNavigating,
             kEstimatorFailed,
             kDeviceFault,
+            kNavigateTimedOut, ///< The estimator was reset but never reached kNavigating
         };
 
         void entry(const clock::Tick& tick) override;
@@ -34,6 +35,7 @@ namespace fsm::states {
 
         // The estimator has been reset() from this state's survey
         bool reset_ = false;
+        uint64_t reset_ticks_ = 0;
     };
 
 } // namespace fsm::states

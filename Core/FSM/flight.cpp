@@ -4,6 +4,7 @@
  */
 #include "flight.h"
 
+#include "calibration_session.h"
 #include "hardware.h"
 #include "navigation.h"
 
@@ -32,11 +33,16 @@ fsm::flight::Timeline& fsm::flight::timeline() {
     return g_timeline;
 }
 
-void fsm::flight::resetPad() {
+void fsm::flight::resetPad(const calibration::Run& run) {
     estimation::Estimator& estimator = navigation::estimator();
 
-    // TODO: the calibration run data is required here and should be passed to reset(), then stored if it is accepted
-    estimator.reset();
+    // The estimator takes rocket axes, while the published run keeps the IMU's
+    calibration::Run rocket_run = run;
+    rocket_run.gyro_zero = navigation::rocketFromImu(run.gyro_zero);
+
+    if (estimator.reset(rocket_run)) {
+        calibration::session::publish(run);
+    }
 
     // Raise even when the reset is ignored
     // Sudden motion can cause the solution hint to drift but a full still window could have passed

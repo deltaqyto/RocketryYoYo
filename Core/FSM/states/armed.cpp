@@ -14,8 +14,7 @@ void fsm::states::Armed::loop(const clock::Tick& tick) {
     survey_.update(tick);
 
     if (survey_.complete()) {
-        // TODO: the calibration run data is required here and should be passed to resetPad()
-        flight::resetPad();
+        flight::resetPad(survey_.run());
         survey_.restart(tick);
     }
 

@@ -4,8 +4,12 @@
  */
 #include "pad_survey.h"
 
+#include <math.h>
+
+#include "calibration_session.h"
 #include "flight.h"
 #include "hardware.h"
+#include "math_utils.h"
 
 void fsm::flight::PadSurvey::restart(const clock::Tick& tick) {
     imu_.emplace(hardware::imu().samples());
@@ -67,6 +71,19 @@ bool fsm::flight::PadSurvey::complete() const {
     return imu_count_ > 0 && baro_count_ > 0 && latest_ticks_ - start_ticks_ >= kPadWindowTicks;
 }
 
-bool fsm::flight::PadSurvey::still(const Imu::Reading&) const {
-    return true; // TODO: |accel| near g and |gyro| near 0
+calibration::Run fsm::flight::PadSurvey::run() const {
+    const float imu_count = static_cast<float>(imu_count_);
+    const float baro_count = static_cast<float>(baro_count_);
+
+    // This is a sum of corrected readings
+    return calibration::session::makeRun(latest_ticks_,
+        gyro_sum_ / imu_count, imu_temperature_sum_ / imu_count,
+        static_cast<float>(pressure_sum_ / static_cast<double>(baro_count_)),
+        baro_temperature_sum_ / baro_count);
+}
+
+bool fsm::flight::PadSurvey::still(const Imu::Reading& reading) const {
+    // TODO: set stillness limits. This is set too wide
+    // TODO: Measure power on variations to see if it can be calibrated nearby
+    return fabsf(vec3::length(reading.accel) - 9.80665f) < 1.0f && vec3::length(reading.gyro) < 0.2f;
 }

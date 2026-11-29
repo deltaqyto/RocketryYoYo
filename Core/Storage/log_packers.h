@@ -12,6 +12,7 @@
 #include "magnetometer.h"
 #include "pyro_control.h"
 #include "sensing.h"
+#include "sensor_calibration.h"
 #include "servo.h"
 #include "voltage_sense.h"
 
@@ -36,5 +37,7 @@ namespace flightlog {
     StateEntry pack(const fsm::Entry& entry);
 
     PyroEvent pack(const pyro_control::Event& event);
+
+    CalibrationRun pack(const calibration::Run& run);
 
 } // namespace flightlog

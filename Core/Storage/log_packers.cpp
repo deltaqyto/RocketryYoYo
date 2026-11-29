@@ -129,3 +129,17 @@ flightlog::PyroEvent flightlog::pack(const pyro_control::Event& event) {
 
     return packet;
 }
+
+flightlog::CalibrationRun flightlog::pack(const calibration::Run& run) {
+    CalibrationRun packet = {};
+
+    packet.gyro_zero[0] = run.gyro_zero.x;
+    packet.gyro_zero[1] = run.gyro_zero.y;
+    packet.gyro_zero[2] = run.gyro_zero.z;
+    packet.gyro_zero_c = run.gyro_zero_c;
+    packet.pad_pressure_pa = run.pad_pressure_pa;
+    packet.pad_temperature_c = run.pad_temperature_c;
+    packet.temperature_supplied = run.temperature_supplied ? 1 : 0;
+
+    return packet;
+}

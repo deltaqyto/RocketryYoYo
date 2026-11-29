@@ -9,6 +9,7 @@
 #include "clock.h"
 #include "estimator.h"
 #include "fsm.h"
+#include "sensor_calibration.h"
 
 namespace fsm::flight {
 
@@ -31,11 +32,8 @@ namespace fsm::flight {
 
     Timeline& timeline();
 
-    // TODO: the calibration run data is required here and should be handed out as what the estimator was last reset() to
-
-    // TODO: the calibration run data is required here and should be taken as a parameter
-    /// Start a new estimator solution and mark the vehicle stationary. Call only while the vehicle is still
-    void resetPad();
+    /// Start a new estimator solution from run and mark the vehicle stationary, publishing run if the solution starts. Call only while the vehicle is still
+    void resetPad(const calibration::Run& run);
 
     /// T0 + kLatestApogeeTicks has passed
     bool apogeeOverdue(const clock::Tick& tick);
