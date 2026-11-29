@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "clock.h"
+#include "crc32.h"
 
 /*
  * Pages are programmed in address order and only wipe() erases, so written pages sit contiguous from the base of the region and everything above the head reads erased.
@@ -44,25 +45,10 @@ namespace {
 
     static_assert(sizeof(flightlog::PageHeader) == 16, "PageHeader must carry no padding");
 
-    /// Reflected 0xEDB88320, as zlib computes it
-    uint32_t crc32(const uint8_t* data, uint32_t length) {
-        uint32_t crc = 0xFFFFFFFFu;
-
-        for (uint32_t index = 0; index < length; index++) {
-            crc ^= data[index];
-
-            for (uint8_t bit = 0; bit < 8; bit++) {
-                crc = (crc >> 1) ^ ((crc & 1u) != 0 ? 0xEDB88320u : 0u);
-            }
-        }
-
-        return ~crc;
-    }
-
     /// Zeroes the page's crc field and returns the CRC over the page
     uint32_t pageCrc(uint8_t* page) {
         memset(page + kCrcOffset, 0, sizeof(uint32_t));
-        return crc32(page, kPageBytes);
+        return crc::crc32(page, kPageBytes);
     }
 
 } // namespace
@@ -91,7 +77,7 @@ void flightlog::Store::detach() {
         }
 
         while (buffered_ > 0) {
-            if (!waitIdle(kProgramTimeoutUs) || !writePage()) {
+            if ((sink_ == nullptr && !waitIdle(kProgramTimeoutUs)) || !writePage()) {
                 break;
             }
         }
@@ -107,6 +93,7 @@ void flightlog::Store::detach() {
     dropped_since_page_ = 0;
     wipe_blocks_ = 0;
     flash_ = nullptr;
+    sink_ = nullptr;
     status_ = DeviceStatus::kNotAttached;
     open_ = false;
     wiping_ = false;
@@ -118,6 +105,10 @@ DeviceStatus flightlog::Store::status() const {
 }
 
 bool flightlog::Store::hasRoom() const {
+    if (sink_ != nullptr) {
+        return attached_ && sink_->remaining() >= reserve_;
+    }
+
     return attached_ && !wiping_ && limit_ - head_ >= reserve_;
 }
 
@@ -156,7 +147,9 @@ void flightlog::Store::update() {
         closePage();
     }
 
-    if (buffered_ > 0 && !flash_->busy()) {
+    const bool writable = sink_ != nullptr ? sink_->ready() : !flash_->busy();
+
+    if (buffered_ > 0 && writable) {
         writePage();
     }
 }
@@ -170,7 +163,14 @@ uint32_t flightlog::Store::remaining() const {
         return 0;
     }
 
-    const uint32_t committed = head_ + (buffered_ + (open_ ? 1u : 0u)) * kPageBytes;
+    const uint32_t held = (buffered_ + (open_ ? 1u : 0u)) * kPageBytes;
+
+    if (sink_ != nullptr) {
+        const uint32_t room = sink_->remaining();
+        return room > held ? room - held : 0;
+    }
+
+    const uint32_t committed = head_ + held;
 
     return limit_ > committed ? limit_ - committed : 0;
 }
@@ -188,7 +188,8 @@ uint32_t flightlog::Store::end() const {
 }
 
 void flightlog::Store::wipe() {
-    if (!attached_ || wiping_) {
+    // The flash might be being read out while redirected
+    if (!attached_ || wiping_ || sink_ != nullptr) {
         return;
     }
 
@@ -205,6 +206,21 @@ void flightlog::Store::wipe() {
 
 bool flightlog::Store::wiping() const {
     return wiping_;
+}
+
+bool flightlog::Store::redirect(PageSink& sink) {
+    if (!attached_ || wiping_ || sink_ != nullptr) {
+        return false;
+    }
+
+    // Set sink. Any new/buffer pages will follow it
+    sink_ = &sink;
+
+    return true;
+}
+
+bool flightlog::Store::redirected() const {
+    return sink_ != nullptr;
 }
 
 bool flightlog::Store::appendBytes(Record type, RecordId id, const void* payload, uint16_t length, uint64_t time_ticks) {
@@ -326,9 +342,14 @@ bool flightlog::Store::readsErased(uint32_t address, bool& erased) {
 }
 
 bool flightlog::Store::openPage(uint64_t base_ticks) {
-    const uint32_t page_end = head_ + (buffered_ + 1u) * kPageBytes;
+    if (buffered_ == kBufferPages) {
+        return false;
+    }
 
-    if (buffered_ == kBufferPages || page_end > limit_) {
+    // Called with no page open, so remaining() already counts every buffered one
+    const bool room = sink_ != nullptr ? remaining() >= kPageBytes : head_ + (buffered_ + 1u) * kPageBytes <= limit_;
+
+    if (!room) {
         return false;
     }
 
@@ -358,12 +379,19 @@ void flightlog::Store::closePage() {
 }
 
 bool flightlog::Store::writePage() {
-    if (!flash_->program(head_, slot(0), kPageBytes)) {
-        status_ = flash_->status();
-        return false;
+    if (sink_ != nullptr) {
+        if (!sink_->take(slot(0))) {
+            return false;
+        }
+    } else {
+        if (!flash_->program(head_, slot(0), kPageBytes)) {
+            status_ = flash_->status();
+            return false;
+        }
+
+        head_ += kPageBytes;
     }
 
-    head_ += kPageBytes;
     oldest_ = static_cast<uint16_t>((oldest_ + 1) % kBufferPages);
     buffered_--;
     status_ = DeviceStatus::kOk;

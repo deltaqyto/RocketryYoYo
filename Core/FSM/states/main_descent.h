@@ -10,7 +10,6 @@
 
 namespace fsm::states {
 
-    // TODO start sd data transfer
     class MainDescent : public StateBase {
     public:
         /// Exit::code

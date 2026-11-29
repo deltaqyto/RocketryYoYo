@@ -29,6 +29,9 @@ namespace logging {
 
     const flightlog::Store& store();
 
+    /// Send the log to sink from now on, leaving the flash holding everything up to store().end(). False if the store refused
+    bool redirect(flightlog::PageSink& sink);
+
     /// Count of overwritten packets on the feed (or refused by the storage)
     uint32_t lost();
 

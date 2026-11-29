@@ -93,6 +93,10 @@ const flightlog::Store& logging::store() {
     return g_store;
 }
 
+bool logging::redirect(flightlog::PageSink& sink) {
+    return g_store.redirect(sink);
+}
+
 uint32_t logging::lost() {
     return g_head.missed() + g_store.dropped();
 }

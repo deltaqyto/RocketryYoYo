@@ -33,6 +33,22 @@ namespace flightlog {
         uint16_t dropped; ///< Records refused since the previous page was closed, capped at 0xFFFF
     };
 
+    /// Page sink that allows redirecting log data off-module when enabled
+    class PageSink {
+    public:
+        /// False if not ready to accept data
+        virtual bool ready() = 0;
+
+        /// Take one page of Store::kPageBytes. False to leave it buffered in the store
+        virtual bool take(const uint8_t* page) = 0;
+
+        /// Bytes the sink can still consume
+        virtual uint32_t remaining() const = 0;
+
+    protected:
+        ~PageSink() = default;
+    };
+
     class Store {
     public:
         static constexpr uint16_t kPageBytes = Flash::kPageBytes;
@@ -84,13 +100,18 @@ namespace flightlog {
         /// Count the pages waiting to go to flash
         uint16_t pending() const;
 
-        /// Get the address after the last page written (last page byte + 1)
+        /// Get the address after the last page written to flash (last page byte + 1)
         uint32_t end() const;
 
-        /// Erase the whole log. All currently writing data is discarded, update() must be called to operate the erase
+        /// Erase the whole log. All currently writing data is discarded, update() must be called to operate the erase. Refused while being redirected
         void wipe();
 
         bool wiping() const;
+
+        /// Send every page not yet programmed to sink, until detach(). end() stops moving. False while wiping, detached or already redirected
+        bool redirect(PageSink& sink);
+
+        bool redirected() const;
 
     private:
         bool appendBytes(Record type, RecordId id, const void* payload, uint16_t length, uint64_t time_ticks);
@@ -105,7 +126,7 @@ namespace flightlog {
 
         void closePage();
 
-        /// Program the oldest buffered page. It stays buffered when the program fails
+        /// Program the oldest buffered page, or hand it to the sink. It stays buffered when either fails
         bool writePage();
 
         void stepWipe();
@@ -142,6 +163,7 @@ namespace flightlog {
         uint32_t wipe_blocks_ = 0;
 
         Flash* flash_ = nullptr;
+        PageSink* sink_ = nullptr;
         DeviceStatus status_ = DeviceStatus::kNotAttached;
         bool open_ = false;
         bool wiping_ = false;
