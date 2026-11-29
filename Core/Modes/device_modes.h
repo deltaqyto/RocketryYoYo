@@ -11,7 +11,6 @@
 namespace device_modes {
 
     enum class Mode : uint8_t {
-        kStartup,
         kCalibration,
         kPad,
         kAscent,

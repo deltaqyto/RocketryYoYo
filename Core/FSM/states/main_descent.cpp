@@ -20,7 +20,7 @@ void fsm::states::MainDescent::loop(const clock::Tick&) {
 std::optional<fsm::Exit> fsm::states::MainDescent::next(const clock::Tick&) {
     if (landed_.detected()) {
         flight::timeline().landed_ticks = landed_.since();
-        return Exit{StateId::kLanded};
+        return Exit{StateId::kLanded, kSettled};
     }
 
     return std::nullopt;
