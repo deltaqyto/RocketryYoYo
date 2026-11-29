@@ -14,10 +14,10 @@ namespace {
     constexpr uint32_t kProgramTimeoutUs = 3000;
 
     /// Datasheet sector erase maximum
-    constexpr uint32_t kEraseTimeoutUs = 400_000;
+    constexpr uint32_t kEraseTimeoutUs = 400000;
 
     /// Datasheet block erase maximum
-    constexpr uint32_t kBlockEraseTimeoutUs = 2_000_000;
+    constexpr uint32_t kBlockEraseTimeoutUs = 2000000;
 
     constexpr uint32_t kReadChunkBytes = 64;
 
