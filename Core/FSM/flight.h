@@ -19,7 +19,7 @@ namespace fsm::flight {
 
     // TODO: Fill out from the openrocket
     inline constexpr uint64_t kMaxBurnTicks = 5ull * clock::kTicksPerSecond;
-    inline constexpr uint64_t kLatestApogeeTicks = 30ull * clock::kTicksPerSecond;
+    inline constexpr uint64_t kLatestApogeeTicks = 35ull * clock::kTicksPerSecond;
 
     /// Vehicle time for each major flight event. 0 default
     struct Timeline {
