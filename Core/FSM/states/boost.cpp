@@ -45,10 +45,5 @@ std::optional<fsm::Exit> fsm::states::Boost::next(const clock::Tick& tick) {
         return Exit{StateId::kBurnout, kBurnTimedOut};
     }
 
-    if (flight::apogeeOverdue(tick)) {
-        timeline.apogee_ticks = tick.now_ticks;
-        return Exit{StateId::kApogee, kApogeeOverdue};
-    }
-
     return std::nullopt;
 }

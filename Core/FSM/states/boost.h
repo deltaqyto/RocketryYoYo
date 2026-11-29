@@ -16,7 +16,6 @@ namespace fsm::states {
         enum ExitCode : uint8_t {
             kThrustEnded,
             kBurnTimedOut,
-            kApogeeOverdue,
         };
 
         void entry(const clock::Tick& tick) override;
