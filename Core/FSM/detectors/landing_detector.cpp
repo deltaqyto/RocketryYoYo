@@ -4,17 +4,15 @@
  */
 #include "landing_detector.h"
 
-namespace {
+#include <math.h>
 
-    constexpr uint64_t kHoldTicks = 5ull * clock::kTicksPerSecond;
-
-} // namespace
+#include "math_utils.h"
 
 fsm::detectors::Landing::Landing()
-    : StepDetector(kHoldTicks) {
+    : StepDetector(flight::kLandingHoldTicks) {
 }
 
-bool fsm::detectors::Landing::condition(const estimation::Step&) {
+bool fsm::detectors::Landing::condition(const estimation::Step& step) {
     // Velocity is included because a steady descent can also show no rotation or acceleration
-    return false; // TODO: |rate_rps|, |accel_mps2| and |velocity_mps.z| all near 0
+    return vec3::length(step.rate_rps) < flight::kLandingRateRps && vec3::length(step.accel_mps2) < flight::kLandingAccelMps2 && fabsf(step.velocity_mps.z) < flight::kLandingVerticalSpeedMps;
 }

@@ -5,6 +5,7 @@
 #include "burnout.h"
 
 #include "hardware.h"
+#include "pyro.h"
 
 void fsm::states::Burnout::entry(const clock::Tick&) {
     // Arm if not already done earlier

@@ -4,16 +4,23 @@
  */
 #include "burnout_detector.h"
 
+#include "math_utils.h"
+
 namespace {
 
-    constexpr uint64_t kHoldTicks = clock::kTicksPerSecond / 10;
+    // Pad Z is down
+    constexpr Vec3 kGravityPadMps2{0.0f, 0.0f, 9.80665f};
 
 } // namespace
 
 fsm::detectors::Burnout::Burnout()
-    : StepDetector(kHoldTicks) {
+    : StepDetector(flight::kBurnoutHoldTicks) {
 }
 
-bool fsm::detectors::Burnout::condition(const estimation::Step&) {
-    return false; // TODO: step.accel_mps2 plus gravity, rotated into rocket X by step.attitude, below 0
+bool fsm::detectors::Burnout::condition(const estimation::Step& step) {
+    // Detect burnout when drag > thrust in flight axis
+    const Vec3 force_pad = step.accel_mps2 - kGravityPadMps2;
+    const Vec3 force_rocket = mat3::transpose(quat::toMat3(step.attitude)) * force_pad;
+
+    return force_rocket.x < 0.0f;
 }

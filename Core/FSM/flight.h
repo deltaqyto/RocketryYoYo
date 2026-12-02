@@ -8,18 +8,11 @@
 
 #include "clock.h"
 #include "estimator.h"
+#include "flight_parameters.h"
 #include "fsm.h"
 #include "sensor_calibration.h"
 
 namespace fsm::flight {
-
-    // TODO: Tune figures
-    inline constexpr uint64_t kDeviceFaultHoldTicks = 1ull * clock::kTicksPerSecond;
-    inline constexpr uint64_t kPadWindowTicks = 2ull * clock::kTicksPerSecond;
-
-    // TODO: Fill out from the openrocket
-    inline constexpr uint64_t kMaxBurnTicks = 5ull * clock::kTicksPerSecond;
-    inline constexpr uint64_t kLatestApogeeTicks = 35ull * clock::kTicksPerSecond;
 
     /// Vehicle time for each major flight event. 0 default
     struct Timeline {

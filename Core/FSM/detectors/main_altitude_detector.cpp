@@ -4,16 +4,10 @@
  */
 #include "main_altitude_detector.h"
 
-namespace {
-
-    constexpr uint64_t kHoldTicks = clock::kTicksPerSecond / 2;
-
-} // namespace
-
 fsm::detectors::MainAltitude::MainAltitude()
-    : StepDetector(kHoldTicks) {
+    : StepDetector(flight::kMainHoldTicks) {
 }
 
-bool fsm::detectors::MainAltitude::condition(const estimation::Step&) {
-    return false; // TODO: step.altitude_m below the main deployment height
+bool fsm::detectors::MainAltitude::condition(const estimation::Step& step) {
+    return step.altitude_m < flight::kMainAltitudeM;
 }

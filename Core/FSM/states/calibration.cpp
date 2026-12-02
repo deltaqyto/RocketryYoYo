@@ -4,14 +4,9 @@
  */
 #include "calibration.h"
 
+#include "hardware.h"
 #include "navigation.h"
-
-namespace {
-
-    // Allow two attempts before flagging an error condition
-    constexpr uint64_t kNavigateTimeoutTicks = 21ull * clock::kTicksPerSecond;
-
-} // namespace
+#include "voltage_sense.h"
 
 void fsm::states::Calibration::entry(const clock::Tick& tick) {
     survey_.restart(tick);
@@ -55,7 +50,7 @@ std::optional<fsm::Exit> fsm::states::Calibration::next(const clock::Tick& tick)
         return Exit{StateId::kArmed, kNavigating};
     }
 
-    if (tick.now_ticks - reset_ticks_ >= kNavigateTimeoutTicks) {
+    if (tick.now_ticks - reset_ticks_ >= flight::kNavigateTimeoutTicks) {
         return Exit{StateId::kError, kNavigateTimedOut};
     }
 
@@ -63,5 +58,5 @@ std::optional<fsm::Exit> fsm::states::Calibration::next(const clock::Tick& tick)
 }
 
 bool fsm::states::Calibration::batteryGood() {
-    return true; // TODO: check hardware::voltageSense().reading().average_voltage above the flight floor
+    return hardware::voltageSense().reading().average_voltage >= flight::kBatteryFloorV;
 }

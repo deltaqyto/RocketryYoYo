@@ -83,7 +83,5 @@ calibration::Run fsm::flight::PadSurvey::run() const {
 }
 
 bool fsm::flight::PadSurvey::still(const Imu::Reading& reading) const {
-    // TODO: set stillness limits. This is set too wide
-    // TODO: Measure power on variations to see if it can be calibrated nearby
-    return fabsf(vec3::length(reading.accel) - 9.80665f) < 1.0f && vec3::length(reading.gyro) < 0.2f;
+    return fabsf(vec3::length(reading.accel) - 9.80665f) < kStillAccelToleranceMps2 && vec3::length(reading.gyro) < kStillRateRps;
 }
