@@ -19,7 +19,6 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "fatfs.h"
-#include "usb_device.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -119,7 +118,6 @@ int main(void)
   MX_I2C3_Init();
   MX_SPI1_Init();
   MX_TIM2_Init();
-  MX_USB_DEVICE_Init();
   MX_ADC2_Init();
   MX_SPI3_Init();
   MX_TIM8_Init();
