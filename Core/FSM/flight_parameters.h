@@ -7,11 +7,10 @@
 #include <stdint.h>
 
 #include "clock.h"
+#include "math_utils.h"
+#include "site_parameters.h"
 
 namespace fsm::flight {
-
-    inline constexpr float foot = 0.3048f;
-    inline constexpr float g =  9.80665f;
 
     /// Timeouts
     /// Burnout event trigger
@@ -43,7 +42,7 @@ namespace fsm::flight {
     inline constexpr uint64_t kThrustHoldTicks = clock::kTicksPerSecond / 10;
 
     /// Rocket X specific force for thrust
-    inline constexpr float kThrustMps2 = 3.0f * g;
+    inline constexpr float kThrustMps2 = 3.0f * site::g;
 
     // Several readings at the barometer's rate
     inline constexpr uint64_t kLaunchPressureBlockTicks =clock::kTicksPerSecond / 20;
@@ -76,7 +75,7 @@ namespace fsm::flight {
     inline constexpr uint64_t kMainHoldTicks = clock::kTicksPerSecond / 2;
 
     /// Main deployment height above the pad, 500 ft
-    inline constexpr float kMainAltitudeM = 500f * foot;
+    inline constexpr float kMainAltitudeM = 500.0f * kMetresPerFoot;
 
     // Leave the card idle while the drogue charge fires
     /// Wait after apogee before the log snapshot starts
@@ -84,7 +83,7 @@ namespace fsm::flight {
 
     // Leave the card idle by the time the main charge fires
     /// Log snapshot is stopped below this height above the pad, main + 250 ft
-    inline constexpr float kSnapshotCutoffM = kMainAltitudeM + 250f * foot;
+    inline constexpr float kSnapshotCutoffM = kMainAltitudeM + 250.0f * kMetresPerFoot;
 
     // Short against the 250 ft margin, which takes seconds to fall under drogue
     inline constexpr uint64_t kSnapshotHoldTicks = clock::kTicksPerSecond / 4;
