@@ -86,6 +86,9 @@ namespace fsm::flight {
     /// Log snapshot is stopped below this height above the pad, main + 250 ft
     inline constexpr float kSnapshotCutoffM = kMainAltitudeM + 250f * foot;
 
+    // Short against the 250 ft margin, which takes seconds to fall under drogue
+    inline constexpr uint64_t kSnapshotHoldTicks = clock::kTicksPerSecond / 4;
+
 
     /// Landing
 

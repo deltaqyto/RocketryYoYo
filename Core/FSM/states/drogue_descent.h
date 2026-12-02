@@ -27,6 +27,7 @@ namespace fsm::states {
 
     private:
         flight::StepReader steps_;
+        flight::Hold below_cutoff_{flight::kSnapshotHoldTicks};
         detectors::MainAltitude main_;
         detectors::Landing landed_;
     };
