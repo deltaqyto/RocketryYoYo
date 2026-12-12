@@ -4,7 +4,7 @@
  */
 #include "launch_detector.h"
 
-#include "calibration_session.h"
+#include "flight.h"
 #include "hardware.h"
 #include "navigation.h"
 
@@ -122,5 +122,5 @@ bool fsm::detectors::Launch::thrusting(float accel_x_mps2) const {
 }
 
 bool fsm::detectors::Launch::climbing(float pressure_pa) const {
-    return calibration::session::hasRun() && pressure_pa < calibration::session::run().pad_pressure_pa - flight::kLaunchMarginPa;
+    return flight::hasPadRun() && pressure_pa < flight::padRun().pad_pressure_pa - flight::kLaunchMarginPa;
 }

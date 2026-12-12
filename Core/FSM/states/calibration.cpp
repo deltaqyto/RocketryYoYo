@@ -4,13 +4,16 @@
  */
 #include "calibration.h"
 
+#include "calibration_runner.h"
+#include "calibration_set.h"
 #include "hardware.h"
 #include "navigation.h"
 #include "voltage_sense.h"
 
-void fsm::states::Calibration::entry(const clock::Tick& tick) {
-    survey_.restart(tick);
+void fsm::states::Calibration::entry(const clock::Tick&) {
+    calibration::runner::queue(calibration::ProcedureId::kPad);
     fault_.reset();
+    pad_failed_ = false;
     reset_ = false;
 }
 
@@ -22,16 +25,33 @@ void fsm::states::Calibration::loop(const clock::Tick& tick) {
         return;
     }
 
-    survey_.update(tick);
-
-    if (survey_.complete()) {
-        flight::resetPad(survey_.run());
-        reset_ = true;
-        reset_ticks_ = tick.now_ticks;
+    switch (calibration::runner::outcome(calibration::ProcedureId::kPad)) {
+        case calibration::runner::Outcome::kDone:
+            flight::resetPad(calibration::get<calibration::Run>());
+            reset_ = true;
+            reset_ticks_ = tick.now_ticks;
+            break;
+        case calibration::runner::Outcome::kFailed:
+            pad_failed_ = true;
+            break;
+        default:
+            break;
     }
 }
 
 std::optional<fsm::Exit> fsm::states::Calibration::next(const clock::Tick& tick) {
+    if (!calibration::complete()) {
+        return Exit{StateId::kError, kUncalibrated};
+    }
+
+    if (startupFailed()) {
+        return Exit{StateId::kError, kStartupFailed};
+    }
+
+    if (pad_failed_) {
+        return Exit{StateId::kError, kPadFailed};
+    }
+
     if (fault_.held()) {
         return Exit{StateId::kError, kDeviceFault};
     }
@@ -59,4 +79,14 @@ std::optional<fsm::Exit> fsm::states::Calibration::next(const clock::Tick& tick)
 
 bool fsm::states::Calibration::batteryGood() {
     return hardware::voltageSense().reading().average_voltage >= flight::kBatteryFloorV;
+}
+
+bool fsm::states::Calibration::startupFailed() {
+    for (calibration::ProcedureId id : calibration::kStartupProcedures) {
+        if (calibration::runner::outcome(id) == calibration::runner::Outcome::kFailed) {
+            return true;
+        }
+    }
+
+    return false;
 }

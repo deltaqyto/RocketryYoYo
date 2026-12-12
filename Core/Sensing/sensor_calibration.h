@@ -86,11 +86,33 @@ namespace calibration {
         /// Midway between the two sweeps
         float midline[kPoints] = {};
 
-        /// falling sweep/2 - rising sweep. Signed
+        /// (falling sweep - rising sweep) / 2. Signed
         float half_width[kPoints] = {};
     };
 
-    static_assert(std::is_trivially_copyable<Accel>::value && std::is_trivially_copyable<GyroThermal>::value && std::is_trivially_copyable<GyroScale>::value && std::is_trivially_copyable<Field>::value && std::is_trivially_copyable<Battery>::value && std::is_trivially_copyable<ServoMap>::value, "Records are stored as their bytes");
+    /// Rotation carrying the IMU's corrected axes onto its nominal mounting. Applied to the accelerometer and gyroscope alike
+    struct ImuAlignment {
+        static constexpr config::RecordId kId = config::RecordId::kImuAlignment;
+        static constexpr uint8_t kVersion = 1;
+
+        Mat3 rotation = mat3::kIdentity;
+    };
+
+    /// Rotation carrying the magnetometer's corrected axes onto its nominal mounting
+    struct FieldAlignment {
+        static constexpr config::RecordId kId = config::RecordId::kFieldAlignment;
+        static constexpr uint8_t kVersion = 1;
+
+        Mat3 rotation = mat3::kIdentity;
+    };
+
+    /// Servo shunt current read with the motor disabled
+    struct ServoCurrentZero {
+        static constexpr config::RecordId kId = config::RecordId::kServoCurrentZero;
+        static constexpr uint8_t kVersion = 1;
+
+        float zero_a = 0.0f;
+    };
 
     /// Angle for a potentiometer fraction. Rising -> angle is increasing
     float servoAngle(const ServoMap& map, float fraction, bool rising);
@@ -100,6 +122,9 @@ namespace calibration {
 
     /// Pad measured run for run-level calibration constants
     struct Run {
+        static constexpr config::RecordId kId = config::RecordId::kPadRun;
+        static constexpr uint8_t kVersion = 1;
+
         uint64_t time_ticks; ///< When the set was taken
 
         /// Mean corrected rate while still, in IMU axes
@@ -115,5 +140,7 @@ namespace calibration {
         /// pad_temperature_c was supplied from outside rather than read from the barometer
         bool temperature_supplied;
     };
+
+    static_assert(std::is_trivially_copyable<Accel>::value && std::is_trivially_copyable<GyroThermal>::value && std::is_trivially_copyable<GyroScale>::value && std::is_trivially_copyable<Field>::value && std::is_trivially_copyable<Battery>::value && std::is_trivially_copyable<ServoMap>::value && std::is_trivially_copyable<ImuAlignment>::value && std::is_trivially_copyable<FieldAlignment>::value && std::is_trivially_copyable<ServoCurrentZero>::value && std::is_trivially_copyable<Run>::value, "Records are stored as their bytes");
 
 } // namespace calibration

@@ -331,18 +331,19 @@ Imu::Reading Imu::reading(Sample sample) const {
     return out;
 }
 
-void Imu::setCorrection(const calibration::Accel& accel, const calibration::GyroThermal& thermal, const calibration::GyroScale& scale) {
+void Imu::setCorrection(const calibration::Accel& accel, const calibration::GyroThermal& thermal, const calibration::GyroScale& scale, const calibration::ImuAlignment& alignment) {
     accel_correction_ = accel;
     gyro_thermal_ = thermal;
     gyro_scale_ = scale;
+    alignment_ = alignment;
 }
 
 Vec3 Imu::correctAccel(Vec3 accel) const {
-    return calibration::correct(accel_correction_.axes, accel);
+    return alignment_.rotation * calibration::correct(accel_correction_.axes, accel);
 }
 
 Vec3 Imu::correctGyro(Vec3 gyro, float temperature_c) const {
-    return gyro_scale_.scale * (gyro - gyro_thermal_.bias - calibration::driftAt(gyro_thermal_.drift, temperature_c));
+    return alignment_.rotation * (gyro_scale_.scale * (gyro - gyro_thermal_.bias - calibration::driftAt(gyro_thermal_.drift, temperature_c)));
 }
 
 float Imu::temperatureC(float counts) {

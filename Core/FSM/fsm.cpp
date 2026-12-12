@@ -11,6 +11,7 @@
 #include "device_modes.h"
 #include "states/apogee.h"
 #include "states/armed.h"
+#include "states/bench.h"
 #include "states/boost.h"
 #include "states/burnout.h"
 #include "states/calibration.h"
@@ -48,6 +49,7 @@ namespace {
     fsm::states::MainDescent g_main_descent;
     fsm::states::Landed g_landed;
     fsm::states::Error g_error;
+    fsm::states::Bench g_bench;
 
     struct Slot {
         StateId id;
@@ -68,6 +70,7 @@ namespace {
         {StateId::kMainDescent, "main_descent", &g_main_descent, Mode::kDescent},
         {StateId::kLanded, "landed", &g_landed, Mode::kLanded},
         {StateId::kError, "error", &g_error, Mode::kFault},
+        {StateId::kBench, "bench", &g_bench, Mode::kBench},
     };
 
     static_assert(sizeof(kSlots) / sizeof(kSlots[0]) == kStateCount, "kSlots needs one row per StateId");
@@ -86,6 +89,7 @@ namespace {
     // Default to error state if not specifically pointed at a start state
     StateId g_active = StateId::kError;
     StateId g_previous = StateId::kError;
+    StateId g_start = StateId::kError;
     Entry::Cause g_cause = Entry::Cause::kStart;
     uint8_t g_code = 0;
 
@@ -121,6 +125,7 @@ bool fsm::start(StateId target) {
 
     g_active = target;
     g_previous = target;
+    g_start = target;
     return true;
 }
 
@@ -159,6 +164,10 @@ bool fsm::force(StateId target) {
 
 fsm::StateId fsm::active() {
     return g_active;
+}
+
+fsm::StateId fsm::startState() {
+    return g_start;
 }
 
 const char* fsm::name(StateId state) {

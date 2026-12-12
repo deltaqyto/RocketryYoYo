@@ -8,6 +8,7 @@
 
 #include "clock.h"
 #include "estimator.h"
+#include "feed.h"
 #include "flight_parameters.h"
 #include "fsm.h"
 #include "sensor_calibration.h"
@@ -27,6 +28,17 @@ namespace fsm::flight {
 
     /// Start a new estimator solution from run and mark the vehicle stationary, publishing run if the solution starts. Call only while the vehicle is still
     void resetPad(const calibration::Run& run);
+
+    /// A run has been published
+    bool hasPadRun();
+
+    /// The run the active estimator solution started from. Zeros until hasPadRun()
+    const calibration::Run& padRun();
+
+    using PadRunFeed = Feed<calibration::Run, 4>;
+
+    /// Every run published
+    const PadRunFeed& padRuns();
 
     /// T0 + kLatestApogeeTicks has passed
     bool apogeeOverdue(const clock::Tick& tick);

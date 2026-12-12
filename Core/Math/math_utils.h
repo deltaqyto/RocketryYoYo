@@ -10,6 +10,7 @@
 
 inline constexpr float kPi = 3.14159265358979f;
 inline constexpr float kTwoPi = 6.28318530717959f;
+inline constexpr float kMetresPerFoot = 0.3048f;
 
 inline float degToRad(float degrees) {
     return degrees * (kPi / 180.0f);

@@ -100,7 +100,7 @@ public:
     Reading raw(Sample sample) const;
 
     /// Set corrections
-    void setCorrection(const calibration::Accel& accel, const calibration::GyroThermal& thermal, const calibration::GyroScale& scale);
+    void setCorrection(const calibration::Accel& accel, const calibration::GyroThermal& thermal, const calibration::GyroScale& scale, const calibration::ImuAlignment& alignment);
 
     /// Apply correction to an acceleration in m/s^2
     Vec3 correctAccel(Vec3 accel) const;
@@ -150,6 +150,7 @@ private:
     calibration::Accel accel_correction_ = {};
     calibration::GyroThermal gyro_thermal_ = {};
     calibration::GyroScale gyro_scale_ = {};
+    calibration::ImuAlignment alignment_ = {};
 
     uint8_t batch_[kBatchPackets * kPacketBytes] = {};
 

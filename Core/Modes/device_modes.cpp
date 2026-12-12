@@ -42,6 +42,8 @@ void device_modes::set(Mode mode) {
             // TODO: which log streams run, so that a failed startup can be read back from the log
             // TODO: how the fault is reported
             break;
+        case Mode::kBench:
+            break;
     }
 }
 

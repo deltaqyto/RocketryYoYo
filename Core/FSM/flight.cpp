@@ -4,7 +4,6 @@
  */
 #include "flight.h"
 
-#include "calibration_session.h"
 #include "hardware.h"
 #include "navigation.h"
 
@@ -27,6 +26,10 @@ namespace {
 
     fsm::flight::Timeline g_timeline = {};
 
+    fsm::flight::PadRunFeed g_pad_runs;
+    calibration::Run g_pad_run = {};
+    bool g_has_pad_run = false;
+
 } // namespace
 
 fsm::flight::Timeline& fsm::flight::timeline() {
@@ -41,12 +44,26 @@ void fsm::flight::resetPad(const calibration::Run& run) {
     rocket_run.gyro_zero = navigation::rocketFromImu(run.gyro_zero);
 
     if (estimator.reset(rocket_run)) {
-        calibration::session::publish(run);
+        g_pad_run = run;
+        g_has_pad_run = true;
+        g_pad_runs.push(run);
     }
 
     // Raise even when the reset is ignored
     // Sudden motion can cause the solution hint to drift but a full still window could have passed
     estimator.setStationary(true);
+}
+
+bool fsm::flight::hasPadRun() {
+    return g_has_pad_run;
+}
+
+const calibration::Run& fsm::flight::padRun() {
+    return g_pad_run;
+}
+
+const fsm::flight::PadRunFeed& fsm::flight::padRuns() {
+    return g_pad_runs;
 }
 
 bool fsm::flight::apogeeOverdue(const clock::Tick& tick) {

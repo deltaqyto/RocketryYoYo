@@ -15,6 +15,10 @@ namespace config {
         kField = 4, ///< Magnetometer hard and soft iron
         kBattery = 5, ///< Battery divider gain and offset
         kServoMap = 6, ///< Servo - potentiometer map over angle
+        kImuAlignment = 7, ///< IMU rotation onto its nominal mounting
+        kFieldAlignment = 8, ///< Magnetometer rotation onto its nominal mounting
+        kServoCurrentZero = 9, ///< Servo shunt reading with the motor off
+        kPadRun = 10, ///< Pad means from a still window
     };
 
     /// Where a record's figures came from
@@ -22,6 +26,7 @@ namespace config {
         kMissing = 0, ///< Never saved, or the stored record had an error: failed to read, failed crc, wrong version, wrong size
         kMeasured = 1,
         kUnity = 2, ///< Filled with no-op values
+        kStale = 3, ///< Measured on an earlier power-up, by a procedure that runs on every one
     };
 
 } // namespace config

@@ -254,13 +254,14 @@ Magnetometer::Reading Magnetometer::reading() const {
 Magnetometer::Reading Magnetometer::reading(Sample sample) const {
     Reading out = raw(sample);
 
-    out.field = calibration::correct(correction_.axes, out.field);
+    out.field = alignment_.rotation * calibration::correct(correction_.axes, out.field);
 
     return out;
 }
 
-void Magnetometer::setCorrection(const calibration::Field& field) {
+void Magnetometer::setCorrection(const calibration::Field& field, const calibration::FieldAlignment& alignment) {
     correction_ = field;
+    alignment_ = alignment;
 }
 
 Magnetometer::Reading Magnetometer::raw(Sample sample) const {

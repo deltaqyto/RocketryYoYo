@@ -17,6 +17,7 @@ namespace device_modes {
         kDescent,
         kLanded,
         kFault,
+        kBench,
     };
 
     /// Put the devices into a mode

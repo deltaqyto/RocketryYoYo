@@ -5,7 +5,6 @@
 #pragma once
 
 #include "flight.h"
-#include "pad_survey.h"
 #include "state_base.h"
 
 namespace fsm::states {
@@ -18,6 +17,9 @@ namespace fsm::states {
             kEstimatorFailed,
             kDeviceFault,
             kNavigateTimedOut, ///< The estimator was reset but never reached kNavigating
+            kUncalibrated, ///< A stored calibration record is missing
+            kStartupFailed, ///< A startup procedure rejected its figures
+            kPadFailed, ///< The pad procedure rejected its figures
         };
 
         void entry(const clock::Tick& tick) override;
@@ -30,10 +32,14 @@ namespace fsm::states {
         /// Check that batteries are above safe level for flight
         bool batteryGood();
 
-        flight::PadSurvey survey_;
+        /// A startup procedure has rejected its figures
+        bool startupFailed();
+
         flight::Hold fault_{flight::kDeviceFaultHoldTicks};
 
-        // The estimator has been reset() from this state's survey
+        bool pad_failed_ = false;
+
+        // The estimator has been reset() from this state's pad run
         bool reset_ = false;
         uint64_t reset_ticks_ = 0;
     };

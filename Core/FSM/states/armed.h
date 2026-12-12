@@ -6,7 +6,6 @@
 
 #include "detectors/launch_detector.h"
 #include "flight.h"
-#include "pad_survey.h"
 #include "state_base.h"
 
 namespace fsm::states {
@@ -21,7 +20,6 @@ namespace fsm::states {
         std::optional<Exit> next(const clock::Tick& tick) override;
 
     private:
-        flight::PadSurvey survey_;
         detectors::Launch launch_;
     };
 

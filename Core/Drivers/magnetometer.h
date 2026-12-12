@@ -116,7 +116,7 @@ public:
     Reading raw(Sample sample) const;
 
     /// Set corrections
-    void setCorrection(const calibration::Field& field);
+    void setCorrection(const calibration::Field& field, const calibration::FieldAlignment& alignment);
 
 private:
     /// Determine device config matching requirements
@@ -140,6 +140,7 @@ private:
     SampleFeed samples_;
 
     calibration::Field correction_ = {};
+    calibration::FieldAlignment alignment_ = {};
 
     volatile uint64_t ready_ticks_ = 0;
     volatile uint32_t ready_count_ = 0;

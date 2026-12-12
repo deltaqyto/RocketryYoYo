@@ -4,18 +4,27 @@
  */
 #include "armed.h"
 
-void fsm::states::Armed::entry(const clock::Tick& tick) {
-    survey_.restart(tick);
+#include "calibration_runner.h"
+#include "calibration_set.h"
+
+void fsm::states::Armed::entry(const clock::Tick&) {
+    calibration::runner::queue(calibration::ProcedureId::kPad);
     launch_.reset();
 }
 
-void fsm::states::Armed::loop(const clock::Tick& tick) {
+void fsm::states::Armed::loop(const clock::Tick&) {
     // Keep refreshing the solution while waiting
-    survey_.update(tick);
-
-    if (survey_.complete()) {
-        flight::resetPad(survey_.run());
-        survey_.restart(tick);
+    switch (calibration::runner::outcome(calibration::ProcedureId::kPad)) {
+        case calibration::runner::Outcome::kDone:
+            flight::resetPad(calibration::get<calibration::Run>());
+            calibration::runner::queue(calibration::ProcedureId::kPad);
+            break;
+        case calibration::runner::Outcome::kFailed:
+            // The last good run stays in use
+            calibration::runner::queue(calibration::ProcedureId::kPad);
+            break;
+        default:
+            break;
     }
 
     launch_.update();
