@@ -57,14 +57,20 @@ public:
     /// Change channel. Increment by 2 min for 2mbps speed. False if invalid
     bool setChannel(uint8_t channel);
 
-    /// 130us delay when switching
-    void listen(bool enabled);
+    /// Blocks while switching, about 0.3 ms at 2 Mbps and 0.5 ms at 250 kbps. False if not attached or the bus is down
+    bool listen(bool enabled);
 
     /// Queue a packet. (length = 1 to 32 bytes). False while listening or if transmit queue is full
     bool send(const uint8_t* data, uint8_t length);
 
     /// Queue a fast unacknowledged packet. (length = 1 to 32 bytes). False while listening or if transmit queue is full
     bool sendUnacknowledged(const uint8_t* data, uint8_t length);
+
+    /// True once the transmit queue is empty. False if the bus is down
+    bool transmitIdle();
+
+    /// Discard everything waiting to transmit. Not counted as lost. False if the bus is down
+    bool flushTransmit();
 
     /// Copy oldest packet into a kmaxpayload sized buffer. Return length = 0 -> no data
     uint8_t receive(uint8_t* data);
@@ -136,4 +142,7 @@ private:
     DeviceStatus status_ = DeviceStatus::kNotAttached;
     bool listening_ = false;
     bool attached_ = false;
+
+    /// Set when the receive queue filled with packets still in the device
+    bool rx_pending_ = false;
 };

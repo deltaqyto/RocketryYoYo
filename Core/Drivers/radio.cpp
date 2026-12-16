@@ -58,6 +58,7 @@ namespace {
     constexpr uint8_t kStatusTxFull = 0x01;
 
     constexpr uint8_t kFifoRxEmpty = 0x01;
+    constexpr uint8_t kFifoTxEmpty = 0x10;
 
     constexpr uint8_t kFeatureDynamicAck = 0x01;
     constexpr uint8_t kFeatureDynamicPayload = 0x04;
@@ -109,9 +110,12 @@ namespace {
     /* The retransmit delay has to cover the acknowledgement, or the retry goes out over the top of it and the link fails in a way that looks like range.
      * Turnaround is taken at both ends, so the far end can start answering and this end can be listening again.
      */
+    uint32_t ackAirUs(Radio::DataRate rate) {
+        return (kAckBytes * 8 * 1000) / kBitrateKbps[static_cast<uint8_t>(rate)];
+    }
+
     uint8_t retryDelay(Radio::DataRate rate) {
-        const uint32_t air_us = (kAckBytes * 8 * 1000) / kBitrateKbps[static_cast<uint8_t>(rate)];
-        const uint32_t needed_us = air_us + 2 * kTurnaroundUs;
+        const uint32_t needed_us = ackAirUs(rate) + 2 * kTurnaroundUs;
         const uint32_t steps = (needed_us + kRetryStepUs - 1) / kRetryStepUs;
 
         // The field counts from one step, and holds four bits
@@ -232,6 +236,7 @@ void Radio::detach() {
     rf_setup_ = 0;
     setup_retr_ = 0;
     listening_ = false;
+    rx_pending_ = false;
 }
 
 void Radio::update(const clock::Tick&) {
@@ -239,8 +244,8 @@ void Radio::update(const clock::Tick&) {
         return;
     }
 
-    // Nothing has finished, so the bus is left alone
-    if (HAL_GPIO_ReadPin(irq_port_, irq_pin_) != GPIO_PIN_RESET) {
+    // Nothing has finished, device is fully drained
+    if (!rx_pending_ && HAL_GPIO_ReadPin(irq_port_, irq_pin_) != GPIO_PIN_RESET) {
         return;
     }
 
@@ -251,7 +256,7 @@ void Radio::update(const clock::Tick&) {
         return;
     }
 
-    uint8_t clear = status & (kStatusTxDs | kStatusMaxRt);
+    const uint8_t clear = status & (kStatusRxDr | kStatusTxDs | kStatusMaxRt);
 
     if ((status & (kStatusTxDs | kStatusMaxRt)) != 0) {
         uint8_t observed = 0;
@@ -277,22 +282,23 @@ void Radio::update(const clock::Tick&) {
         command(kCmdFlushTx);
     }
 
-    bool emptied = false;
-
-    if (!drain(emptied)) {
-        status_ = DeviceStatus::kBusError;
-        return;
-    }
-
-    // Left standing while packets remain, since the flag only rises on arrival and clearing it early strands what is already in the queue
-    if (emptied) {
-        clear |= status & kStatusRxDr;
-    }
-
+    // This has to be cleared before draining or the chip will not re-raise the flag
     if (clear != 0 && !writeRegister(kRegStatus, clear)) {
         status_ = DeviceStatus::kBusError;
         return;
     }
+
+    bool emptied = false;
+
+    if (!drain(emptied)) {
+        // Reset the flag since it didn't empty cleanly
+        rx_pending_ = true;
+        status_ = DeviceStatus::kBusError;
+        return;
+    }
+
+    // Flag if there are packets left so they can be processed next loop
+    rx_pending_ = !emptied;
 
     status_ = DeviceStatus::kOk;
 }
@@ -345,24 +351,33 @@ bool Radio::setChannel(uint8_t channel) {
     return ok;
 }
 
-void Radio::listen(bool enabled) {
-    if (!attached_ || enabled == listening_) {
-        return;
+bool Radio::listen(bool enabled) {
+    if (!attached_) {
+        return false;
+    }
+
+    if (enabled == listening_) {
+        return true;
     }
 
     setCe(false);
+
+    // The chip freezes if direction is changed while an ack is outbound. Wait for any to clear
+    clock::delayUs(kTurnaroundUs + ackAirUs(rate_));
 
     const uint8_t config = static_cast<uint8_t>(kConfigCrc | kConfigPowerUp | (enabled ? kConfigPrimRx : 0));
 
     if (!writeRegister(kRegConfig, config)) {
         status_ = DeviceStatus::kBusError;
-        return;
+        return false;
     }
 
     listening_ = enabled;
 
     setCe(true);
     clock::delayUs(kModeChangeUs);
+
+    return true;
 }
 
 bool Radio::send(const uint8_t* data, uint8_t length) {
@@ -371,6 +386,34 @@ bool Radio::send(const uint8_t* data, uint8_t length) {
 
 bool Radio::sendUnacknowledged(const uint8_t* data, uint8_t length) {
     return queue(kCmdWriteTxPayloadNoAck, data, length);
+}
+
+bool Radio::transmitIdle() {
+    if (!attached_) {
+        return false;
+    }
+
+    uint8_t fifo = 0;
+
+    if (!readRegister(kRegFifoStatus, fifo)) {
+        status_ = DeviceStatus::kBusError;
+        return false;
+    }
+
+    return (fifo & kFifoTxEmpty) != 0;
+}
+
+bool Radio::flushTransmit() {
+    if (!attached_) {
+        return false;
+    }
+
+    if (!command(kCmdFlushTx)) {
+        status_ = DeviceStatus::kBusError;
+        return false;
+    }
+
+    return true;
 }
 
 uint8_t Radio::receive(uint8_t* data) {
