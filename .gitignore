@@ -5,11 +5,17 @@ build/
 *.map
 *.hex
 
+# Downloaded by tools/install.bat
+tools/dfu-util/
+ground_station/.venv/
+
+# Python
+__pycache__/
+
 # CubeMX scratch
 mx.scratch
 
 # IDE
-.settings/
 .project
 .cproject
 *.launch

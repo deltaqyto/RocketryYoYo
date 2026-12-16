@@ -9,3 +9,5 @@
 *.ld  text eol=lf
 *.ioc text eol=lf
 *.drawio text eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
