@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include "math_types.h"
+#include "sensor_calibration.h"
 #include "timebase.h"
 
 /* Inputs are in rocket-frame, outputs are in pad frame */
@@ -103,9 +104,9 @@ namespace estimation {
 
     class Estimator {
     public:
-        // TODO: the calibration run data is required here and should be taken as a parameter
-        /// Start a new solution, alongside the current one until it is good and replaces it. False, and ignored, while one is already in progress
-        bool reset();
+        /// Start a new solution from the pad conditions in run, alongside the current one until it is good and replaces it.
+        // run.gyro_zero is taken in rocket axes. False, and ignored, while one is already in progress
+        bool reset(const calibration::Run& run);
 
         /// Give up a solution still in progress and keep the current one. With none active, an in-progress solution that has its first attitude is used instead
         void discardPartialSolution();
@@ -175,10 +176,11 @@ namespace estimation {
             Mat3 pending_rotation = {}; ///< pad_from_rocket summed over time
             Vec3 pending_force = {}; ///< Pad frame velocity change, before gravity
             Vec3 pending_scale = {}; ///< Pad frame velocity change per unit of rocket X scale
-            float pending_angle_rad = 0.0f;
+            Vec3 pending_angle_rad = {}; ///< Unsigned rotation for each rocket axis
             float pending_velocity_mps = 0.0f;
 
-            // TODO: the calibration run data is required here and should be held per solution
+            float pad_pressure_pa = 0.0f;
+            float pad_temperature_c = 0.0f;
         };
 
         /// Carry a solution forward over one increment

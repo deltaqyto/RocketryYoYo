@@ -67,6 +67,9 @@ namespace hardware {
     /// Mask of all failed subsystems
     uint32_t faults();
 
+    /// Mark a subsystem failed
+    void reportFault(Subsystem subsystem);
+
     /// Status of the driver for a subsystem. kNotAttached for the clock and buses, which have none
     DeviceStatus status(Subsystem subsystem);
 

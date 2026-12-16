@@ -65,6 +65,20 @@ namespace {
         rgbled::play(rgbled::Colour::red, rgbled::Program{kFlashOnMs, kFlashGapMs, pause_ms, count, 1});
     }
 
+    /// Point the blink code at the earliest fault, and start the blink if no code is showing
+    void showFaults() {
+        const bool showing = g_code_group != 0;
+        const uint32_t index = static_cast<uint32_t>(__builtin_ctz(g_faults));
+
+        g_code_group = static_cast<uint8_t>(index / hardware::kMembersPerGroup + 1);
+        g_code_member = static_cast<uint8_t>(index % hardware::kMembersPerGroup + 1);
+
+        // A code already showing picks up the change at its next digit
+        if (!showing) {
+            showDigit(false);
+        }
+    }
+
     void updateIndicator() {
         if (g_faults == 0 || !rgbled::done()) {
             return;
@@ -94,6 +108,8 @@ bool hardware::startDevices() {
     rgbled::attach();
 
     g_faults = 0;
+    g_code_group = 0;
+    g_code_member = 0;
 
     record(Subsystem::kClock, clock::init());
 
@@ -123,14 +139,14 @@ bool hardware::startDevices() {
         return true;
     }
 
-    // Show earliest fault only
-    const uint32_t index = static_cast<uint32_t>(__builtin_ctz(g_faults));
-    g_code_group = static_cast<uint8_t>(index / kMembersPerGroup + 1);
-    g_code_member = static_cast<uint8_t>(index % kMembersPerGroup + 1);
-
-    showDigit(false);
+    showFaults();
 
     return false;
+}
+
+void hardware::reportFault(Subsystem subsystem) {
+    record(subsystem, false);
+    showFaults();
 }
 
 void hardware::stopDevices() {

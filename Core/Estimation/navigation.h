@@ -16,4 +16,6 @@ namespace navigation {
 
     Vec3 rocketFromImu(Vec3 imu);
 
+    Vec3 rocketFromMag(Vec3 mag);
+
 } // namespace navigation
