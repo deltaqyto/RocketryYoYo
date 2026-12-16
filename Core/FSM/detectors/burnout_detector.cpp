@@ -5,11 +5,12 @@
 #include "burnout_detector.h"
 
 #include "math_utils.h"
+#include "site_parameters.h"
 
 namespace {
 
     // Pad Z is down
-    constexpr Vec3 kGravityPadMps2{0.0f, 0.0f, 9.80665f};
+    constexpr Vec3 kGravityPadMps2{0.0f, 0.0f, site::g};
 
 } // namespace
 
