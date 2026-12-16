@@ -4,12 +4,120 @@
  */
 #include "app.h"
 
+#include "barometer.h"
+#include "calibration_bench.h"
+#include "calibration_logger.h"
+#include "calibration_runner.h"
+#include "calibration_set.h"
+#include "clock.h"
+#include "device_modes.h"
+#include "feed_logger.h"
+#include "flight.h"
+#include "fsm.h"
+#include "gps.h"
 #include "hardware.h"
+#include "led.h"
+#include "log_offload.h"
+#include "logging.h"
+#include "magnetometer.h"
+#include "navigation.h"
+#include "pyro_control.h"
+#include "sensing.h"
+#include "servo.h"
+#include "state_feed_logger.h"
+#include "status_logger.h"
+#include "voltage_sense.h"
+
+namespace {
+
+    // Logging takes whatever is left of each pass up to this. TODO: Tune
+    constexpr uint32_t kPassUs = 1000;
+
+    // Device faults keep the LED for their red blink code
+    constexpr rgbled::Program kUncalibratedBlink{200, 300, 1000, 3, 0};
+
+    // Drivers whose status goes in the log
+    const hardware::Subsystem kLoggedDevices[] = {
+        hardware::Subsystem::kImu,
+        hardware::Subsystem::kMag,
+        hardware::Subsystem::kBarometer,
+        hardware::Subsystem::kGps,
+        hardware::Subsystem::kVoltageSense,
+        hardware::Subsystem::kFlash,
+        hardware::Subsystem::kSdCard,
+        hardware::Subsystem::kServo,
+        hardware::Subsystem::kPyro,
+        hardware::Subsystem::kRadio,
+    };
+
+    /// Attach the log and the card it is offloaded to, and register the loggers. False if either cannot take a flight or a logger was refused
+    bool startServices() {
+        bool ok = logging::attach(hardware::flash());
+
+        // A card that will not mount is as unusable as one that never answered
+        if (!log_offload::attach()) {
+            hardware::reportFault(hardware::Subsystem::kSdCard);
+            ok = false;
+        }
+
+        static flightlog::FeedLogger<sensing::ImuIncrementFeed> imu_log(sensing::imuIncrements());
+        static flightlog::FeedLogger<Magnetometer::SampleFeed> magnetometer_log(hardware::magnetometer().samples());
+        static flightlog::FeedLogger<Barometer::SampleFeed> barometer_log(hardware::barometer().samples());
+        static flightlog::FeedLogger<Gps::SampleFeed> gps_log(hardware::gps().samples());
+        static flightlog::FeedLogger<Gps::PpsFeed> pps_log(hardware::gps().ppsEdges());
+        static flightlog::FeedLogger<VoltageSense::SampleFeed> battery_log(hardware::voltageSense().samples());
+        static flightlog::FeedLogger<Servo::SampleFeed> servo_log(hardware::servo().samples());
+
+        static flightlog::StatusLogger status_log(kLoggedDevices);
+        static flightlog::StateFeedLogger<fsm::EntryFeed> fsm_log(fsm::entries());
+        static flightlog::FeedLogger<pyro_control::EventFeed> pyro_log(pyro_control::events());
+        static flightlog::CalibrationLogger calibration_log;
+        static flightlog::StateFeedLogger<fsm::flight::PadRunFeed> calibration_run_log(fsm::flight::padRuns());
+
+        flightlog::Logger* const loggers[] = {&status_log, &fsm_log, &pyro_log, &calibration_log, &calibration_run_log, &imu_log, &magnetometer_log, &barometer_log, &gps_log, &pps_log, &battery_log, &servo_log};
+
+        for (flightlog::Logger* logger : loggers) {
+            if (!logging::add(*logger)) {
+                ok = false;
+            }
+        }
+
+        return ok && logging::store().hasRoom();
+    }
+
+} // namespace
 
 void app_setup(void) {
     hardware::startDevices();
+
+    calibration::load(hardware::flash());
+    calibration::apply();
+
+    const bool services_started = startServices();
+
+    if (!calibration::complete() && hardware::faults() == 0) {
+        rgbled::play(rgbled::Colour::magenta, kUncalibratedBlink);
+    }
+
+    // Calibration leaves for Error by itself while a record is missing
+    fsm::start(fsm::flight::requiredStarted() && services_started ? fsm::StateId::kCalibration : fsm::StateId::kError);
+
+    calibration::runner::begin();
+
+#ifdef CALIBRATION_BENCH
+    calibration::bench::enter();
+#endif
 }
 
 void app_loop(void) {
-    hardware::updateIndicator();
+    const clock::Tick tick = clock::nextTick();
+
+    hardware::update(tick);
+    calibration::runner::update(tick);
+    sensing::update(tick);
+    navigation::update(tick);
+    fsm::update(tick);
+    device_modes::update(tick);
+    log_offload::update(tick);
+    logging::update(tick, tick.now_ticks + kPassUs * clock::kTicksPerUs);
 }
