@@ -152,7 +152,7 @@ namespace calibration::procedures {
     // Roughly the geomagnetic field, used to set the scale of numbers in the fit
     inline constexpr float kExpectedFieldT = 5e-5f;
 
-    // Averaged down to about 50 points a second
+    // 20 samples averaged per point ~ 5 points a second (100hz operating rate)
     inline constexpr uint8_t kAveraged = 20;
 
     // Below this distance from the moving centre a direction means nothing yet

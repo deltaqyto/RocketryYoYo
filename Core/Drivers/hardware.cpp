@@ -33,7 +33,8 @@ namespace {
     constexpr uint32_t kSpi3ClockHz = Magnetometer::kMaxClockHz;
 
     Imu g_imu;
-    Magnetometer g_magnetometer;
+    // 100 Hz is the nearest rate above the fusion interval, and the 200 Hz bandwidth is the narrowest that allows it, at 0.6 mG RMS noise
+    Magnetometer g_magnetometer(Magnetometer::Bandwidth::k200Hz, Magnetometer::Rate::k100Hz);
     Barometer g_barometer;
     Gps g_gps;
     VoltageSense g_voltage_sense;
