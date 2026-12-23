@@ -29,6 +29,11 @@ namespace fsm::flight {
     /// Start a new estimator solution from run and mark the vehicle stationary, publishing run if the solution starts. Call only while the vehicle is still
     void resetPad(const calibration::Run& run);
 
+    /// Set while the thrust latch is held. Cleared if climb never confirms
+    void setLaunchLatched(bool latched);
+
+    bool launchLatched();
+
     /// A run has been published
     bool hasPadRun();
 

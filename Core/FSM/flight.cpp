@@ -29,6 +29,7 @@ namespace {
     fsm::flight::PadRunFeed g_pad_runs;
     calibration::Run g_pad_run = {};
     bool g_has_pad_run = false;
+    bool g_launch_latched = false;
 
 } // namespace
 
@@ -52,6 +53,14 @@ void fsm::flight::resetPad(const calibration::Run& run) {
     // Raise even when the reset is ignored
     // Sudden motion can cause the solution hint to drift but a full still window could have passed
     estimator.setStationary(true);
+}
+
+void fsm::flight::setLaunchLatched(bool latched) {
+    g_launch_latched = latched;
+}
+
+bool fsm::flight::launchLatched() {
+    return g_launch_latched;
 }
 
 bool fsm::flight::hasPadRun() {

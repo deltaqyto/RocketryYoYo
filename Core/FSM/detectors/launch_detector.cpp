@@ -37,6 +37,8 @@ void fsm::detectors::Launch::update() {
         latched_ = false;
         thrust_.reset();
     }
+
+    flight::setLaunchLatched(latched_);
 }
 
 bool fsm::detectors::Launch::detected() const {
