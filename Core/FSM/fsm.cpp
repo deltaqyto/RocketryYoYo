@@ -21,6 +21,7 @@
 #include "states/landed.h"
 #include "states/main_deployment.h"
 #include "states/main_descent.h"
+#include "states/pyro_test.h"
 
 namespace {
 
@@ -50,6 +51,7 @@ namespace {
     fsm::states::Landed g_landed;
     fsm::states::Error g_error;
     fsm::states::Bench g_bench;
+    fsm::states::PyroTest g_pyro_test;
 
     struct Slot {
         StateId id;
@@ -71,6 +73,7 @@ namespace {
         {StateId::kLanded, "landed", &g_landed, Mode::kLanded},
         {StateId::kError, "error", &g_error, Mode::kFault},
         {StateId::kBench, "bench", &g_bench, Mode::kBench},
+        {StateId::kPyroTest, "pyro_test", &g_pyro_test, Mode::kBench},
     };
 
     static_assert(sizeof(kSlots) / sizeof(kSlots[0]) == kStateCount, "kSlots needs one row per StateId");
@@ -160,6 +163,14 @@ bool fsm::force(StateId target) {
 
     g_forced = target;
     return true;
+}
+
+bool fsm::pyroTestFire(uint16_t chargeId) {
+    if (g_active != StateId::kPyroTest) {
+        return false;
+    }
+
+    return g_pyro_test.tryFire(chargeId);
 }
 
 fsm::StateId fsm::active() {

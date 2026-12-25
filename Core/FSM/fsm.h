@@ -31,6 +31,7 @@ namespace fsm {
 
         // Special states
         kBench, ///< Calibration procedures
+        kPyroTest, ///< One-shot pyro fire
 
         kCount,
     };
@@ -66,6 +67,9 @@ namespace fsm {
 
     /// Enter target on the next update(). Re-runs entry() if target is active. False if out of range
     bool force(StateId target);
+
+    /// Fire one charge while kPyroTest is active
+    bool pyroTestFire(uint16_t chargeId);
 
     StateId active();
 
