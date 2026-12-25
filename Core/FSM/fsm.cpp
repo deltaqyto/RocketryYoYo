@@ -165,6 +165,36 @@ bool fsm::force(StateId target) {
     return true;
 }
 
+bool fsm::isGroundState(StateId state) {
+    switch (state) {
+        case StateId::kCalibration:
+        case StateId::kBench:
+        case StateId::kError:
+        case StateId::kLanded:
+        case StateId::kPyroTest:
+            return true;
+        default:
+            break;
+    }
+
+    return false;
+}
+
+bool fsm::isGroundJumpTarget(StateId state) {
+    // No kpyrotest, that is handled seperately
+    switch (state) {
+        case StateId::kCalibration:
+        case StateId::kBench:
+        case StateId::kError:
+        case StateId::kLanded:
+            return true;
+        default:
+            break;
+    }
+
+    return false;
+}
+
 bool fsm::pyroTestFire(uint16_t chargeId) {
     if (g_active != StateId::kPyroTest) {
         return false;

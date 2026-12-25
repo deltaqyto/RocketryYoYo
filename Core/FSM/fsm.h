@@ -68,6 +68,12 @@ namespace fsm {
     /// Enter target on the next update(). Re-runs entry() if target is active. False if out of range
     bool force(StateId target);
 
+    /// True for states that are considered on the ground
+    bool isGroundState(StateId state);
+
+    /// States that can be freely reached when on the ground
+    bool isGroundJumpTarget(StateId state);
+
     /// Fire one charge while kPyroTest is active
     bool pyroTestFire(uint16_t chargeId);
 
