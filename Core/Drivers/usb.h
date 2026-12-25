@@ -74,6 +74,9 @@ namespace usb {
     /// Queue a null terminated string. Returns bytes taken
     uint32_t write(const char* text);
 
+    /// Free bytes in the console TX ring. For use in main loop only
+    uint32_t txFree();
+
     /// Console bytes waiting
     uint32_t available();
 

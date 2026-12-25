@@ -1207,6 +1207,15 @@ uint32_t usb::write(const char* text) {
     return write(reinterpret_cast<const uint8_t*>(text), strlen(text));
 }
 
+uint32_t usb::txFree() {
+    // The interrupt only moves the tail, so true capacity >= reported
+    if (!g_attached) {
+        return 0;
+    }
+
+    return kTxBytes - (g_tx_head - g_tx_tail);
+}
+
 uint32_t usb::available() {
     return g_rx_head - g_rx_tail;
 }
