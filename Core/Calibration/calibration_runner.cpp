@@ -330,15 +330,21 @@ const char* calibration::runner::abort() {
     return nullptr;
 }
 
-const char* calibration::runner::unity(config::RecordId record) {
+const char* calibration::runner::recordRefusal(config::RecordId record) {
     const char* const refusal = refuseCommand();
 
     if (refusal != nullptr) {
         return refusal;
     }
 
-    if (perBoot(record)) {
-        return kPerBoot;
+    return perBoot(record) ? kPerBoot : nullptr;
+}
+
+const char* calibration::runner::unity(config::RecordId record) {
+    const char* const refusal = recordRefusal(record);
+
+    if (refusal != nullptr) {
+        return refusal;
     }
 
     beginCommand(nameOf(record));
@@ -375,14 +381,10 @@ const char* calibration::runner::unityAll() {
 }
 
 const char* calibration::runner::forget(config::RecordId record) {
-    const char* const refusal = refuseCommand();
+    const char* const refusal = recordRefusal(record);
 
     if (refusal != nullptr) {
         return refusal;
-    }
-
-    if (perBoot(record)) {
-        return kPerBoot;
     }
 
     beginCommand(nameOf(record));

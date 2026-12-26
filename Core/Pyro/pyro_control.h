@@ -42,6 +42,9 @@ namespace pyro_control {
     /// Fire a charge. Single activation until the board is reset/reset() is called
     void fire(const clock::Tick& tick, Charge charge);
 
+    /// True from a charge firing until reset()
+    bool fired(Charge charge);
+
     /// Reset all charges to the not-fired state
     void reset();
 

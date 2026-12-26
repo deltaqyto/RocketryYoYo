@@ -58,8 +58,8 @@ namespace gnd {
         kCalibStart = 0x0102, ///< calib.start: u8 procedure id
         kCalibFinish = 0x0103, ///< calib.finish: no parameters
         kCalibAbort = 0x0104, ///< calib.abort: no parameters
-        kCalibUnity = 0x0105, ///< calib.unity: u16 record id, or 0 for all records
-        kCalibForget = 0x0106, ///< calib.forget: u16 record id
+        kCalibUnity = 0x0105, ///< calib.unity: u16 record id, or 0 for all records. Answers accepted. Completion arrives as an event
+        kCalibForget = 0x0106, ///< calib.forget: u16 record id. Answers accepted. Completion arrives as an event
         kCalibProgress = 0x0107, ///< calib.progress: no parameters. Also pushed as events on state change
         kCalibInput = 0x0108, ///< calib.input: u8 input id, then an f32 value to set it, or nothing to clear it
 

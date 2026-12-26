@@ -66,6 +66,22 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Calibration/procedures/sweep.cpp
     Core/Calibration/procedures/tumble.cpp
     Core/Calibration/procedures/voltage_steps.cpp
+    Core/Comms/cobsr.c
+    Core/Comms/protocol/gnd_bridge.cpp
+    Core/Comms/protocol/gnd_dispatch.cpp
+    Core/Comms/protocol/gnd_dispatch_calibration.cpp
+    Core/Comms/protocol/gnd_dispatch_config.cpp
+    Core/Comms/protocol/gnd_dispatch_events.cpp
+    Core/Comms/protocol/gnd_dispatch_fsm.cpp
+    Core/Comms/protocol/gnd_dispatch_log.cpp
+    Core/Comms/protocol/gnd_dispatch_pyro.cpp
+    Core/Comms/protocol/gnd_dispatch_status.cpp
+    Core/Comms/protocol/gnd_frame.cpp
+    Core/Comms/protocol/gnd_radio.cpp
+    Core/Comms/protocol/gnd_radio_exchange.cpp
+    Core/Comms/protocol/gnd_radio_pairing.cpp
+    Core/Comms/protocol/gnd_radio_uid.cpp
+    Core/Comms/protocol/gnd_usb.cpp
     Core/Comms/radio_link.cpp
     Core/Comms/transfer.cpp
     Core/Comms/transfer_synthetic.cpp
@@ -108,6 +124,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/FSM/states/landed.cpp
     Core/FSM/states/main_deployment.cpp
     Core/FSM/states/main_descent.cpp
+    Core/FSM/states/pyro_test.cpp
     Core/Frames/frames.cpp
     Core/Frames/timebase.cpp
     Core/Math/crc32.cpp
@@ -116,6 +133,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Pyro/pyro_control.cpp
     Core/Sensing/sensing.cpp
     Core/Sensing/sensor_calibration.cpp
+    Core/Storage/config_access.cpp
     Core/Storage/config_store.cpp
     Core/Storage/log_head.cpp
     Core/Storage/log_offload.cpp
@@ -157,9 +175,11 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE ${BUILD_IDENTITY_CPP})
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
+    Core
     Core/Calibration
     Core/Calibration/fits
     Core/Comms
+    Core/Comms/protocol
     Core/Drivers
     Core/Estimation
     Core/FSM
@@ -176,6 +196,9 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined symbols
     $<$<NOT:$<CONFIG:Debug>>:NDEBUG>
+
+    # Fixed confirm token used in ground protocol pyro.fire
+    PYRO_FIRE_TOKEN="tempus pyro fire"
 )
 
 # Remove wrong libob.a library dependency when using cpp files

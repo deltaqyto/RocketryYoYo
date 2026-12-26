@@ -66,6 +66,9 @@ namespace calibration::runner {
     /// Give up the running procedure
     const char* abort();
 
+    /// Reeason for unity() or forget() to refuse record, or null. Record 0 checks unityAll()
+    const char* recordRefusal(config::RecordId record);
+
     /// Fill a record with figures that change nothing, and save
     const char* unity(config::RecordId record);
 

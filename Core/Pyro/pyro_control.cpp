@@ -65,6 +65,12 @@ void pyro_control::fire(const clock::Tick& tick, Charge charge) {
     }
 }
 
+bool pyro_control::fired(Charge charge) {
+    const size_t index = static_cast<size_t>(charge);
+
+    return index < kChargeCount && g_fired[index];
+}
+
 void pyro_control::reset() {
     for (bool& fired : g_fired) {
         fired = false;
