@@ -135,6 +135,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Pyro/pyro_control.cpp
     Core/Sensing/sensing.cpp
     Core/Sensing/sensor_calibration.cpp
+    Core/Sensing/time_fit.cpp
     Core/Storage/config_access.cpp
     Core/Storage/config_store.cpp
     Core/Storage/log_head.cpp

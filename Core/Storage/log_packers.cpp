@@ -37,6 +37,17 @@ flightlog::ImuIncrement flightlog::pack(const sensing::ImuIncrement& increment) 
     return packet;
 }
 
+flightlog::TimeFit flightlog::pack(const sensing::TimeFit& snapshot) {
+    TimeFit packet = {};
+
+    packet.valid = snapshot.valid ? 1 : 0;
+    packet.edges = snapshot.edges;
+    packet.rate_ppm = snapshot.rate_ppm;
+    packet.residual_ns = snapshot.residual_ns;
+
+    return packet;
+}
+
 flightlog::MagSample flightlog::pack(const Magnetometer::Sample& sample) {
     MagSample packet = {};
 

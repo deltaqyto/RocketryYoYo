@@ -29,6 +29,7 @@ namespace flightlog {
         kPyroEvent = 12,
         kCalibrationChunk = 13,
         kCalibrationRun = 14,
+        kTimeFit = 15,
     };
 
 
@@ -183,6 +184,16 @@ namespace flightlog {
         uint8_t temperature_supplied; ///< 1 if pad_temperature_c was supplied from outside, 0 if read from the barometer
     };
 
+    /// GPS tick fit over the PPS edges. Record time is the newest edge
+    struct TimeFit {
+        static constexpr Record kType = Record::kTimeFit;
+
+        uint8_t valid; ///< 1 if the fit has enough edges
+        uint8_t edges; ///< Edges held in the window
+        float rate_ppm; ///< Local tick vs GPS time, positive when the local tick runs fast
+        float residual_ns; ///< RMS of the edges about the line
+    };
+
 #pragma pack(pop)
 
     /// Bytes a packet of that type occupies. 0 if not registered
@@ -216,6 +227,8 @@ namespace flightlog {
                 return sizeof(CalibrationChunk);
             case Record::kCalibrationRun:
                 return sizeof(CalibrationRun);
+            case Record::kTimeFit:
+                return sizeof(TimeFit);
         }
 
         return 0;

@@ -22,6 +22,8 @@ namespace flightlog {
 
     ImuIncrement pack(const sensing::ImuIncrement& increment);
 
+    TimeFit pack(const sensing::TimeFit& snapshot);
+
     MagSample pack(const Magnetometer::Sample& sample);
 
     BaroSample pack(const Barometer::Sample& sample);

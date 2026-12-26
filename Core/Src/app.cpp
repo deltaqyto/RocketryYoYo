@@ -143,6 +143,7 @@ namespace {
         }
 
         static flightlog::FeedLogger<sensing::ImuIncrementFeed> imu_log(sensing::imuIncrements());
+        static flightlog::FeedLogger<sensing::TimeFitFeed> time_fit_log(sensing::timeFit());
         static flightlog::FeedLogger<Magnetometer::SampleFeed> magnetometer_log(hardware::magnetometer().samples());
         static flightlog::FeedLogger<Barometer::SampleFeed> barometer_log(hardware::barometer().samples());
         static flightlog::FeedLogger<Gps::SampleFeed> gps_log(hardware::gps().samples());
@@ -156,7 +157,7 @@ namespace {
         static flightlog::CalibrationLogger calibration_log;
         static flightlog::StateFeedLogger<fsm::flight::PadRunFeed> calibration_run_log(fsm::flight::padRuns());
 
-        flightlog::Logger* const loggers[] = {&status_log, &fsm_log, &pyro_log, &calibration_log, &calibration_run_log, &imu_log, &magnetometer_log, &barometer_log, &gps_log, &pps_log, &battery_log, &servo_log};
+        flightlog::Logger* const loggers[] = {&status_log, &fsm_log, &pyro_log, &calibration_log, &calibration_run_log, &imu_log, &time_fit_log, &magnetometer_log, &barometer_log, &gps_log, &pps_log, &battery_log, &servo_log};
 
         for (flightlog::Logger* logger : loggers) {
             if (!logging::add(*logger)) {
