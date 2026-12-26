@@ -71,6 +71,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Comms/protocol/gnd_dispatch.cpp
     Core/Comms/protocol/gnd_dispatch_calibration.cpp
     Core/Comms/protocol/gnd_dispatch_config.cpp
+    Core/Comms/protocol/gnd_dispatch_deferred.cpp
     Core/Comms/protocol/gnd_dispatch_events.cpp
     Core/Comms/protocol/gnd_dispatch_fsm.cpp
     Core/Comms/protocol/gnd_dispatch_log.cpp
@@ -152,6 +153,11 @@ else()
     target_sources(${CMAKE_PROJECT_NAME} PRIVATE Core/Src/app.cpp)
 endif()
 
+# Select the ground side of the radio pairing; OFF builds the flight side
+option(GROUND_BOARD "Build the ground radio board" OFF)
+
+if(GROUND_BOARD)
+    target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE GROUND_BOARD=1)
 endif()
 
 # Build identity for the flight log's Session record
