@@ -62,7 +62,7 @@ void device_modes::update(const clock::Tick& tick) {
         case Mode::kPad: {
             // Logging follows the thrust latch so the launch itself is captured.
             // If climb never confirms, the latch clears and logging stops again
-            const bool latched = flight::launchLatched();
+            const bool latched = fsm::flight::launchLatched();
 
             if (latched != g_latch_seen) {
                 g_latch_seen = latched;

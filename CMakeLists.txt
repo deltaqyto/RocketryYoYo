@@ -88,6 +88,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Comms/transfer_synthetic.cpp
     Core/Drivers/adc.cpp
     Core/Drivers/barometer.cpp
+    Core/Drivers/bootloader.cpp
     Core/Drivers/clock.cpp
     Core/Drivers/flash.cpp
     Core/Drivers/gps.cpp

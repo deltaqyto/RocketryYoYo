@@ -5,14 +5,20 @@
 #include "app.h"
 
 #include "barometer.h"
+#include "bootloader.h"
 #include "calibration_logger.h"
 #include "calibration_runner.h"
 #include "calibration_set.h"
 #include "clock.h"
+#include "config_access.h"
 #include "device_modes.h"
 #include "feed_logger.h"
 #include "flight.h"
 #include "fsm.h"
+#include "gnd_bridge.h"
+#include "gnd_dispatch.h"
+#include "gnd_radio.h"
+#include "gnd_usb.h"
 #include "gps.h"
 #include "hardware.h"
 #include "led.h"
@@ -20,12 +26,82 @@
 #include "logging.h"
 #include "magnetometer.h"
 #include "navigation.h"
+#include "pyro.h"
 #include "pyro_control.h"
+#include "radio_link.h"
 #include "sensing.h"
 #include "servo.h"
 #include "state_feed_logger.h"
 #include "status_logger.h"
+#include "usb.h"
 #include "voltage_sense.h"
+
+namespace {
+
+    // Marks in the .bin which board the image was built for
+#if GROUND_BOARD
+    const char kImageRole[] = "YOYO_IMAGE_ROLE=ground";
+#else
+    const char kImageRole[] = "YOYO_IMAGE_ROLE=flight";
+#endif
+
+    // Volatile read stops the linker discarding the string
+    void keepImageRole() {
+        (void)*static_cast<const volatile char*>(kImageRole);
+    }
+
+    // Static locals so construction is deferred until the radio has been started
+    RadioLink& groundRadioLink() {
+        static RadioLink link{hardware::radio()};
+        return link;
+    }
+
+    gnd::RadioTransport& groundRadioTransport() {
+        static gnd::RadioTransport transport{groundRadioLink(), hardware::radio()};
+        return transport;
+    }
+
+    gnd::UsbTransport& groundUsbTransport() {
+        static gnd::UsbTransport transport;
+        return transport;
+    }
+
+} // namespace
+
+#if GROUND_BOARD
+
+// The ground board only bridges the host to the flight board, so most of the hardware can be turned off
+
+namespace {
+
+    gnd::Bridge& groundBridge() {
+        static gnd::Bridge bridge{groundUsbTransport(), groundRadioTransport(), groundRadioLink(), hardware::radio()};
+        return bridge;
+    }
+
+} // namespace
+
+void app_setup(void) {
+    keepImageRole();
+    hardware::startDevices();
+
+    // A ground board never fires anything
+    hardware::pyro().detach();
+
+    usb::attach(nullptr);
+}
+
+void app_loop(void) {
+    const clock::Tick tick = clock::nextTick();
+
+    hardware::update(tick);
+    groundRadioLink().update(tick);
+    groundRadioTransport().update(tick);
+    groundBridge().update();
+    bootloader::update();
+}
+
+#else
 
 namespace {
 
@@ -48,6 +124,13 @@ namespace {
         hardware::Subsystem::kPyro,
         hardware::Subsystem::kRadio,
     };
+
+    /// The radio is off from takeoff until landing
+    bool inFlight() {
+        const fsm::StateId active = fsm::active();
+
+        return active >= fsm::StateId::kBoost && active <= fsm::StateId::kMainDescent;
+    }
 
     /// Attach the log and the card it is offloaded to, and register the loggers. False if either cannot take a flight or a logger was refused
     bool startServices() {
@@ -87,9 +170,13 @@ namespace {
 } // namespace
 
 void app_setup(void) {
+    keepImageRole();
     hardware::startDevices();
 
     calibration::load(hardware::flash());
+
+    // Record level protocol access reads through the live store. Its storage outlives the binding, so it is never unbound
+    config::bindStore(calibration::store());
     calibration::apply();
 
     const bool services_started = startServices();
@@ -103,17 +190,40 @@ void app_setup(void) {
 
     calibration::runner::begin();
 
+    // Attach USB at boot so any ground state is reachable over the protocol
+    usb::attach(nullptr);
+
+    // USB is always served, and the radio too when it came up
+    gnd::attachUsb(groundUsbTransport());
+
+    if (hardware::status(hardware::Subsystem::kRadio) == DeviceStatus::kOk) {
+        gnd::attachRadio(groundRadioTransport());
+    }
 }
 
 void app_loop(void) {
     const clock::Tick tick = clock::nextTick();
 
     hardware::update(tick);
+    groundRadioLink().update(tick);
+
+    if (inFlight()) {
+        groundRadioTransport().suspend();
+    } else {
+        groundRadioTransport().update(tick);
+    }
+
     calibration::runner::update(tick);
     sensing::update(tick);
     navigation::update(tick);
     fsm::update(tick);
+
+    gnd::update(tick);
+    bootloader::update();
+
     device_modes::update(tick);
     log_offload::update(tick);
     logging::update(tick, tick.now_ticks + kPassUs * clock::kTicksPerUs);
 }
+
+#endif // GROUND_BOARD
