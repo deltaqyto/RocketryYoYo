@@ -65,12 +65,19 @@ namespace config {
         /// Release the flash
         void detach();
 
+        /// Slot holding id. Null if none
+        Slot* find(uint16_t id) const;
+
+        /// The slots as handed to load(), and their count. Null and zero until load() fills them
+        const Slot* slots() const { return slots_; }
+        uint8_t slotCount() const { return count_; }
+
+        /// Sequence of the live image, incremented by save(). Zero until a copy is found or written
+        uint32_t sequence() const { return sequence_; }
+
     private:
         /// Fill slots from the copy at address
         void readRecords(uint32_t address, uint16_t image_bytes);
-
-        /// Slot holding id. Null if none
-        Slot* find(uint16_t id) const;
 
         /// Read length bytes into a running CRC, keeping them if data is not null. False if the flash would not read
         bool readInto(uint32_t address, uint8_t* data, uint32_t length, uint32_t& crc);
