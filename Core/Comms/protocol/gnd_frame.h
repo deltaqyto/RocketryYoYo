@@ -86,11 +86,15 @@ namespace gnd {
         kPyroFire = 0x0702, ///< pyro.fire: u8 charge id + the confirm token bytes. Only in the pyro test state
         kPyroReset = 0x0703, ///< pyro.reset: no parameters
 
+        // bootloader
+        kDfuEnter = 0x0801, ///< dfu.enter: no parameters. Reboots into the system bootloader. USB only, and needs no HELLO
+
         // -------------------------------
 
         // Ground-board commands
         kGroundStatus = 0x8001, ///< ground.status: no parameters. Response carries u8 paired, u8 radio DeviceStatus
         kGroundLinkStats = 0x8002, ///< ground.link_stats: no parameters. Response carries u32 streamed, delivered, failed, received, lost, retransmits
+        kGroundDfuEnter = 0x8003, ///< ground.dfu_enter: no parameters. Reboots the ground board into the system bootloader
 
         // Ground station protocol control commands
         kBulkSessionOpen = 0x1000, ///< Rides BULK_CTRL

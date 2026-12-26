@@ -7,6 +7,7 @@
 
 #include <string.h>
 
+#include "bootloader.h"
 #include "fsm.h"
 #include "gnd_frame.h"
 #include "gnd_transport.h"
@@ -91,6 +92,22 @@ namespace {
         }
     }
 
+    void handleDfuEnter(uint16_t id) {
+        // A board rebooted over the radio would be left in a bootloader that nothing can reach
+        if (g_reply != g_usb_transport) {
+            refuse(CommandCode::kDfuEnter, id, RefusalCode::kNotSupported);
+            return;
+        }
+
+        if (!stateAllows(CommandCode::kDfuEnter)) {
+            refuse(CommandCode::kDfuEnter, id, RefusalCode::kStateNotPermitted);
+            return;
+        }
+
+        respond(ResponseStatus::kOk, RefusalCode::kBadParam, CommandCode::kDfuEnter, id, nullptr, 0);
+        bootloader::requestReboot();
+    }
+
     void handleRequest(const gnd::Frame& frame) {
         const uint16_t id = frame.header.id;
         const CommandCode code = static_cast<CommandCode>(frame.header.code);
@@ -103,6 +120,12 @@ namespace {
 
         if (!fsm::isGroundState(fsm::active())) {
             refuse(code, id, RefusalCode::kStateNotPermitted);
+            return;
+        }
+
+        // Ahead of the link gate, so a board whose HELLO would be refused can still be reflashed
+        if (code == CommandCode::kDfuEnter) {
+            handleDfuEnter(id);
             return;
         }
 
