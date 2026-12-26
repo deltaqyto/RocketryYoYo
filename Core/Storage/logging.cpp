@@ -97,6 +97,19 @@ bool logging::redirect(flightlog::PageSink& sink) {
     return g_store.redirect(sink);
 }
 
+bool logging::wipe() {
+    g_store.wipe();
+
+    if (!g_store.wiping()) {
+        return false;
+    }
+
+    // The erase takes the session record with it, so send it again
+    g_session.begin(Logger::Start::kNewest);
+
+    return true;
+}
+
 uint32_t logging::lost() {
     return g_head.missed() + g_store.dropped();
 }

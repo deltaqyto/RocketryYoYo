@@ -185,6 +185,9 @@ namespace {
             case CommandCode::kLogRead:
                 handleLogRead(frame, id);
                 break;
+            case CommandCode::kLogWipe:
+                handleLogWipe(frame, id);
+                break;
             case CommandCode::kConfigGet:
                 handleConfigGet(frame, id);
                 break;
@@ -201,7 +204,7 @@ namespace {
                 handlePyroReset(id);
                 break;
             default:
-                // TODO: implement log.wipe, stream.subscribe
+                // TODO: implement stream.subscribe
                 refuse(code, id, RefusalCode::kNotSupported);
                 break;
         }
@@ -370,6 +373,7 @@ namespace gnd {
             g_linked = false;
             g_have_last_request = false;
             detail::dropDeferred();
+            detail::dropLogWipeReport();
         }
 
         g_was_ground = ground;
@@ -378,6 +382,10 @@ namespace gnd {
             g_reply = g_peer;
 
             detail::flushDeferred();
+
+            if (g_pending_length == 0 && g_peer->hasRoom()) {
+                detail::reportLogWipe();
+            }
 
             if (g_pending_length == 0 && g_peer->hasRoom()) {
                 detail::emitEvent(tick);

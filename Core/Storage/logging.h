@@ -32,6 +32,9 @@ namespace logging {
     /// Send the log to sink from now on, leaving the flash holding everything up to store().end(). False if the store refused
     bool redirect(flightlog::PageSink& sink);
 
+    /// Start erasing the log, update() carries it out. False if the store refused
+    bool wipe();
+
     /// Count of overwritten packets on the feed (or refused by the storage)
     uint32_t lost();
 

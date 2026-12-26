@@ -6,6 +6,7 @@
 
 #include "calibration_bench.h"
 #include "fsm.h"
+#include "logging.h"
 
 namespace gnd {
     namespace detail {
@@ -26,6 +27,12 @@ namespace gnd {
             // Ground targets only, from a ground state
             if (!fsm::isGroundJumpTarget(target)) {
                 refuse(CommandCode::kFsmJump, id, RefusalCode::kStateNotPermitted);
+                return;
+            }
+
+            // Landed redirects the log to the SD card, which fails during a wipe
+            if (target == fsm::StateId::kLanded && logging::store().wiping()) {
+                refuse(CommandCode::kFsmJump, id, RefusalCode::kBusy);
                 return;
             }
 

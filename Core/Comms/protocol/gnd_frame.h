@@ -72,7 +72,7 @@ namespace gnd {
 
         // log
         kLogRead = 0x0401, ///< log.read: u32 offset, u16 length. Response carries u32 offset, u32 bytes in the log, then the bytes
-        kLogWipe = 0x0402, ///< log.wipe: confirm token
+        kLogWipe = 0x0402, ///< log.wipe: the confirm token bytes. Answers accepted. Completion arrives as an event
 
         // config - Record identity is (id, version) with a CRC over the payload
         kConfigGet = 0x0501, ///< config.get: u16 record id. Response carries id, version, source, len, crc, bytes

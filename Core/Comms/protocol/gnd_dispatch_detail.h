@@ -68,6 +68,12 @@ namespace gnd {
         /// Drop the held command without running it
         void dropDeferred();
 
+        /// Emit the completion EVENT of an accepted log.wipe once the erase is done
+        void reportLogWipe();
+
+        /// Send no completion EVENT for the running wipe. The erase carries on
+        void dropLogWipeReport();
+
         // Command handlers
         void handleStatusGet(uint16_t id);
 
@@ -82,6 +88,7 @@ namespace gnd {
         void handleDiagEnter(uint16_t id);
 
         void handleLogRead(const Frame& frame, uint16_t id);
+        void handleLogWipe(const Frame& frame, uint16_t id);
 
         void handleFsmState(uint16_t id);
         void handleFsmJump(const Frame& frame, uint16_t id);
