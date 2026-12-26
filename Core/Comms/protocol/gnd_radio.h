@@ -6,6 +6,7 @@
 
 #include "radio_link.h"
 
+#include "gnd_frame.h"
 #include "gnd_transport.h"
 
 class Radio;
