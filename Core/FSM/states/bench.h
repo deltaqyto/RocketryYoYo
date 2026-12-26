@@ -14,8 +14,6 @@ namespace fsm::states {
         void entry(const clock::Tick& tick) override;
 
         void loop(const clock::Tick& tick) override;
-
-        std::optional<Exit> next(const clock::Tick& tick) override;
     };
 
 } // namespace fsm::states

@@ -5,7 +5,6 @@
 #include "app.h"
 
 #include "barometer.h"
-#include "calibration_bench.h"
 #include "calibration_logger.h"
 #include "calibration_runner.h"
 #include "calibration_set.h"
@@ -104,9 +103,6 @@ void app_setup(void) {
 
     calibration::runner::begin();
 
-#ifdef CALIBRATION_BENCH
-    calibration::bench::enter();
-#endif
 }
 
 void app_loop(void) {

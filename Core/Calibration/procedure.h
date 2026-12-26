@@ -131,7 +131,4 @@ namespace calibration {
     /// Null if id is not a procedure
     Procedure* procedureFor(ProcedureId id);
 
-    /// Get Procedure with that name. False if there is none
-    bool procedureIdOf(const char* name, ProcedureId& out);
-
 } // namespace calibration

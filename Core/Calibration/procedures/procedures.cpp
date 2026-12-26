@@ -4,8 +4,6 @@
  */
 #include "procedures.h"
 
-#include <string.h>
-
 calibration::Procedure* calibration::procedureFor(ProcedureId id) {
     switch (id) {
         case ProcedureId::kPoses:
@@ -29,15 +27,4 @@ calibration::Procedure* calibration::procedureFor(ProcedureId id) {
     }
 
     return nullptr;
-}
-
-bool calibration::procedureIdOf(const char* name, ProcedureId& out) {
-    for (ProcedureId id : kProcedures) {
-        if (strcmp(procedureFor(id)->name(), name) == 0) {
-            out = id;
-            return true;
-        }
-    }
-
-    return false;
 }

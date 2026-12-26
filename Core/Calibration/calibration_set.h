@@ -42,9 +42,6 @@ namespace calibration {
     /// Short lower case name. Null if id is not a record
     const char* nameOf(config::RecordId id);
 
-    /// Record with that name. False if there is none
-    bool idOf(const char* name, config::RecordId& out);
-
     /// Figures of a record. Null if id is not a record
     const void* figuresOf(config::RecordId id);
 

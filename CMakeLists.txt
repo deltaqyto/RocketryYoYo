@@ -134,16 +134,6 @@ else()
     target_sources(${CMAKE_PROJECT_NAME} PRIVATE Core/Src/app.cpp)
 endif()
 
-# Force the state machine into the bench calibration state at boot
-option(CALIBRATION_BENCH "Boot into the bench calibration state" OFF)
-set(CALIBRATION_BENCH_START "" CACHE STRING "calibration::ProcedureId enumerator to start at boot")
-
-if(CALIBRATION_BENCH)
-    target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE CALIBRATION_BENCH)
-
-    if(CALIBRATION_BENCH_START)
-        target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE CALIBRATION_BENCH_START=${CALIBRATION_BENCH_START})
-    endif()
 endif()
 
 # Build identity for the flight log's Session record

@@ -217,17 +217,6 @@ const char* calibration::nameOf(config::RecordId id) {
     return nullptr;
 }
 
-bool calibration::idOf(const char* text, config::RecordId& out) {
-    for (const Name& name : kNames) {
-        if (strcmp(name.text, text) == 0) {
-            out = name.id;
-            return true;
-        }
-    }
-
-    return false;
-}
-
 const void* calibration::figuresOf(config::RecordId id) {
     const config::Slot* const slot = slotOf(id);
 

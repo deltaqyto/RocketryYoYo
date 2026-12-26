@@ -92,7 +92,6 @@ namespace {
     // Default to error state if not specifically pointed at a start state
     StateId g_active = StateId::kError;
     StateId g_previous = StateId::kError;
-    StateId g_start = StateId::kError;
     Entry::Cause g_cause = Entry::Cause::kStart;
     uint8_t g_code = 0;
 
@@ -128,7 +127,6 @@ bool fsm::start(StateId target) {
 
     g_active = target;
     g_previous = target;
-    g_start = target;
     return true;
 }
 
@@ -205,10 +203,6 @@ bool fsm::pyroTestFire(uint16_t chargeId) {
 
 fsm::StateId fsm::active() {
     return g_active;
-}
-
-fsm::StateId fsm::startState() {
-    return g_start;
 }
 
 const char* fsm::name(StateId state) {

@@ -79,9 +79,6 @@ namespace fsm {
 
     StateId active();
 
-    /// The state start() named. kError if never called
-    StateId startState();
-
     /// Lowercase state name. "?" if out of range
     const char* name(StateId state);
 
