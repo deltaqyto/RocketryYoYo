@@ -14,6 +14,9 @@ namespace calibration {
     /// Fill every record from the flash. perBoot() records are marked kStale
     config::Outcome load(Flash& flash);
 
+    /// Store for load()/save(). The ground link hands it to config::bindStore() after load().
+    config::Store& store();
+
     /// Written by a procedure that runs on every power-up
     bool perBoot(config::RecordId id);
 

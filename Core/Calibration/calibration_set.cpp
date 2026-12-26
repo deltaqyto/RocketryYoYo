@@ -97,6 +97,10 @@ namespace {
 
 } // namespace
 
+config::Store& calibration::store() {
+    return g_store;
+}
+
 config::Outcome calibration::load(Flash& flash) {
     const config::Outcome outcome = g_store.load(flash, g_slots, kSlotCount);
 
