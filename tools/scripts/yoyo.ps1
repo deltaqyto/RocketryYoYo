@@ -168,11 +168,45 @@ function Wait-ForDfu([string]$Dfu, [int]$Seconds) {
     return $false
 }
 
+# The boards running on USB as "COM5 1234abcd" (port, then chip serial or -)
+function Get-ConsolePorts {
+    Push-Location $GroundDir
+    try {
+        $lines = @(Invoke-Tool $VenvPython @("-c", "from yoyo_ground.device import devices; [print(c.port, c.serial or '-') for c in devices.list_consoles()]"))
+    } finally {
+        Pop-Location
+    }
+    if ($script:ToolExitCode -ne 0) {
+        return @()
+    }
+    return @($lines | Where-Object { "$_".Trim() })
+}
+
+function Select-ConsolePort {
+    $consoles = @(Get-ConsolePorts)
+    if ($consoles.Count -lt 2) {
+        return $null
+    }
+    Write-Host ""
+    Write-Host "    More than one board is running on USB. Pick one to reboot?" -ForegroundColor Yellow
+    for ($i = 0; $i -lt $consoles.Count; $i++) {
+        Write-Host ("      {0}) {1}" -f ($i + 1), $consoles[$i])
+    }
+    while ($true) {
+        $answer = Read-Host "    Enter a number [1-$($consoles.Count)]"
+        $pick = 0
+        if ([int]::TryParse($answer.Trim(), [ref]$pick) -and $pick -ge 1 -and $pick -le $consoles.Count) {
+            return ($consoles[$pick - 1] -split '\s+')[0]
+        }
+        Write-Host "    Please enter a number from the list, then press Enter."
+    }
+}
+
 # Runs the ground station's reboot helper and returns its exit code
 function Invoke-RebootHelper([string[]]$Options) {
     Push-Location $GroundDir
     try {
-        Invoke-Tool $VenvPython (@("-m", "yoyo_ground.cli.reboot", "--role", $Role.ToLower()) + $Options) -Echo | Out-Null
+        Invoke-Tool $VenvPython (@("-m", "yoyo_ground.reboot", "--role", $Role.ToLower()) + $Options) -Echo | Out-Null
     } finally {
         Pop-Location
     }
@@ -186,13 +220,18 @@ function Request-DfuOverProtocol([string]$Dfu) {
         Write-Note "The ground station is not installed, so the board cannot be rebooted from here."
         return $false
     }
-    $code = Invoke-RebootHelper @()
+    $options = @()
+    $port = Select-ConsolePort
+    if ($port) {
+        $options += @("--port", $port)
+    }
+    $code = Invoke-RebootHelper $options
     # Exit code 3: the board is not the one this firmware was built for
     if ($code -eq 3) {
         if (-not (Read-YesNo "This is $($Role.ToLower()) firmware. Flash it to this board anyway?")) {
             Stop-WithError "Flashing cancelled. The firmware was built but not sent to the board."
         }
-        $code = Invoke-RebootHelper @("--override")
+        $code = Invoke-RebootHelper (@($options + "--override"))
     }
     if ($code -ne 0) {
         return $false
