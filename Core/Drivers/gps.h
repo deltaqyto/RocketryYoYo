@@ -142,8 +142,11 @@ private:
     /// Bytes to be drawn per update call
     static constexpr uint16_t kChunkBytes = 8;
 
-    /// Send a config packet, wait for ack
+    /// Send a config packet and wait for ack. Repeat on failure n times
     bool configure(uint8_t message_class, uint8_t message_id, const uint8_t* payload, uint16_t length);
+
+    /// Drain anything in receiver buffer
+    bool drain();
 
     /// Get bytes in receiever buffer
     bool readPending(uint16_t& pending);

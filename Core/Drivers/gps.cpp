@@ -90,6 +90,9 @@ namespace {
     /// Config messages are 40 bytes and need longer to be communicated
     constexpr uint32_t kConfigTimeoutMs = 20;
 
+    /// Repeat attempts to configure the receiver
+    constexpr uint8_t kConfigAttempts = 3;
+
     constexpr uint16_t kPpsPin = GPIO_PIN_4;
 
     /// Below the clock epoch and the pyro cutoff, above the sample captures. The stamp is taken on entry, so anything that delays entry lands straight in the edge's placement
@@ -361,19 +364,62 @@ bool Gps::configure(uint8_t message_class, uint8_t message_id, const uint8_t* pa
     frame[6 + length] = a;
     frame[7 + length] = b;
 
-    if (i2c::transmit(bus_, kAddress, frame, static_cast<uint16_t>(kFrameOverhead + length), kConfigTimeoutMs) != DeviceStatus::kOk) {
-        status_ = DeviceStatus::kBusError;
-        return false;
-    }
-
-    if (!awaitAck(message_class, message_id, kAckTimeoutUs)) {
-        // Something else is on the bus at this address
-        if (status_ != DeviceStatus::kBusError) {
-            status_ = DeviceStatus::kWrongDevice;
+    for (uint8_t attempt = 0; attempt < kConfigAttempts; attempt++) {
+        if (!drain() || i2c::transmit(bus_, kAddress, frame, static_cast<uint16_t>(kFrameOverhead + length), kConfigTimeoutMs) != DeviceStatus::kOk) {
+            status_ = DeviceStatus::kBusError;
+            return false;
         }
 
+        if (awaitAck(message_class, message_id, kAckTimeoutUs)) {
+            return true;
+        }
+
+        if (status_ == DeviceStatus::kBusError) {
+            return false;
+        }
+
+        // A refusal is an answer
+        if (nacked_) {
+            break;
+        }
+    }
+
+    // Refused or never answered
+    status_ = DeviceStatus::kWrongDevice;
+
+    return false;
+}
+
+bool Gps::drain() {
+    if (!readPending(pending_)) {
         return false;
     }
+
+    streaming_ = false;
+
+    // Not parsed
+    while (pending_ > 0) {
+        const uint16_t wanted = (pending_ < kChunkBytes) ? pending_ : kChunkBytes;
+        uint8_t chunk[kChunkBytes] = {};
+
+        if (!streaming_) {
+            if (i2c::transmit(bus_, kAddress, &kRegStream, 1) != DeviceStatus::kOk) {
+                return false;
+            }
+
+            streaming_ = true;
+        }
+
+        if (i2c::receive(bus_, kAddress, chunk, wanted) != DeviceStatus::kOk) {
+            streaming_ = false;
+            return false;
+        }
+
+        pending_ = static_cast<uint16_t>(pending_ - wanted);
+    }
+
+    streaming_ = false;
+    parse_ = Parse::kSync1;
 
     return true;
 }
