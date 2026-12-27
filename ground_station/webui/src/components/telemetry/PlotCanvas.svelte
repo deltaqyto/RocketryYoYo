@@ -6,14 +6,12 @@
   import { onMount, onDestroy } from "svelte";
   import uPlot from "uplot";
   import "uplot/dist/uPlot.min.css";
-  import { TICKS_PER_US } from "../../lib/telemetry/sources.js";
 
   let {
     series = null, // RingSeries, or null before its first sample
     channels = [], // [{column, label, color}]
     startUs = 0,
     endUs = 0,
-    axisUnit = "time", // "time" or "ticks"
     epochMs = null, // wall clock at time zero, if known
     revision = 0, // change it to redraw after `series` is mutated
     syncKey = "plots", // plots sharing a key share a crosshair
@@ -27,13 +25,13 @@
   let observer = null;
   let latest = []; // newest x and channel values in range
 
-  // Chart x values are seconds or ticks
+  // Chart x values are seconds
   function toX(timeUs) {
-    return axisUnit === "ticks" ? timeUs * TICKS_PER_US : timeUs * 1e-6;
+    return timeUs * 1e-6;
   }
 
   function toUs(x) {
-    return axisUnit === "ticks" ? x / TICKS_PER_US : x * 1e6;
+    return x * 1e6;
   }
 
   // Enough decimals to tell apart values `step` apart
@@ -45,7 +43,7 @@
   function formatTime(x) {
     // The first draw precedes the first update
     if (!Number.isFinite(x)) return "-";
-    let text = axisUnit === "ticks" ? `${Math.round(x)}` : `${x.toFixed(3)} s`;
+    let text = `${x.toFixed(3)} s`;
     if (epochMs !== null) {
       text += ` | ${new Date(epochMs + toUs(x) / 1000).toLocaleTimeString()}`;
     }
@@ -115,7 +113,6 @@
     channels;
     startUs;
     endUs;
-    axisUnit;
     epochMs;
     revision;
     schedule();
@@ -148,8 +145,8 @@
         {
           ...axis,
           size: 28,
-          space: () => (axisUnit === "ticks" ? 140 : 90),
-          values: (_chart, splits, _axis, _space, step) => splits.map((v) => format(v, step) + (axisUnit === "ticks" ? "" : " s")),
+          space: () => 90,
+          values: (_chart, splits, _axis, _space, step) => splits.map((v) => format(v, step) + " s"),
         },
         // A fixed width keeps stacked plots aligned
         {

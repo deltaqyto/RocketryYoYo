@@ -3,9 +3,6 @@
  * @brief What the board can stream
  */
 
-/// Board clock ticks in a microsecond
-export const TICKS_PER_US = 12;
-
 /// Streamable record types
 export const SOURCES = [
   { type: 10, name: "IMU" },

@@ -13,7 +13,6 @@
 
   const windows = [10, 30, 60, 300];
   let span = $state(30);
-  let axisUnit = $state("time");
   let frozen = $state.raw(null); // copy of the recording while frozen
   let revision = $state(0);
 
@@ -67,13 +66,6 @@
         {/each}
       </select>
     </label>
-    <label>
-      X axis
-      <select bind:value={axisUnit}>
-        <option value="time">Time since boot</option>
-        <option value="ticks">Ticks</option>
-      </select>
-    </label>
     <button onclick={toggleFreeze}>{frozen ? "Resume" : "Freeze"}</button>
     <button onclick={clear}>Clear</button>
     {#if frozen}
@@ -109,7 +101,6 @@
       channels={plot.channels}
       startUs={shown.startUs}
       endUs={shown.endUs}
-      {axisUnit}
       epochMs={stats.bootEpochMs}
       {revision}
     />
