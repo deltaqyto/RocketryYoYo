@@ -201,10 +201,6 @@ function Install-Node {
 function Install-WebUIPackages([string]$Node) {
     Write-Step "Ground station web interface packages"
     $webui = Join-Path $GroundDir "webui"
-    if (Test-Path (Join-Path $webui "node_modules")) {
-        Write-Ok $webui
-        return $true
-    }
     $npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
     if (-not $npm) {
         $npmPath = Join-Path (Split-Path $Node) "npm.cmd"

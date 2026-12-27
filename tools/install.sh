@@ -49,9 +49,7 @@ fi
 echo "    OK  $(command -v npm)"
 
 echo "==> Ground station web interface packages"
-if [ ! -d ground_station/webui/node_modules ]; then
-    (cd ground_station/webui && npm install)
-fi
+(cd ground_station/webui && npm install)
 echo "    OK  ground_station/webui"
 
 echo ""
