@@ -1,24 +1,25 @@
-# Build, flash and update helpers behind the .bat files in tools/
+# Build, flash, update and ground station helpers behind the .bat files in tools/
 
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Build", "BuildAndFlash", "Update")]
-    [string]$Action
+    [ValidateSet("Build", "BuildAndFlash", "Update", "GroundStation")]
+    [string]$Action,
+
+    # Which board the firmware is built for
+    [ValidateSet("Flight", "Ground")]
+    [string]$Role = "Flight"
 )
 
 . (Join-Path $PSScriptRoot "common.ps1")
 
 # Kept apart from the build/Debug and build/Release folders that VS Code configures, so the two never share a CMake cache
-$BuildDir = Join-Path $RepoRoot "build\tools"
+$BuildDir = Join-Path $RepoRoot $(if ($Role -eq "Ground") { "build\tools-ground" } else { "build\tools" })
 $BuildType = "Release"
 $Binary = Join-Path $BuildDir "mx.bin"
 
 # STM32 system bootloader
 $DfuId = "0483:df11"
 $DfuPnpId = "VID_0483&PID_DF11"
-
-# Board USB console
-$ConsolePnpId = "VID_1209&PID_0001"
 
 # Set once the user has been told to slide the boot switch left, so they can be told to slide it back
 $script:BootSwitchLeft = $false
@@ -73,9 +74,9 @@ function Invoke-Configure($Tools) {
         "-DCMAKE_MAKE_PROGRAM=$($Tools.Ninja -replace '\\', '/')",
         "-DCMAKE_TOOLCHAIN_FILE=$toolchainFile",
         "-DCMAKE_BUILD_TYPE=$BuildType",
-        # Always the flight application, whatever an earlier configure of this folder selected
+        # Always the application for this role, whatever an earlier configure of this folder selected
         "-DEXPERIMENT=",
-        "-DCALIBRATION_BENCH=OFF",
+        "-DGROUND_BOARD=$(if ($Role -eq "Ground") { "ON" } else { "OFF" })",
         # The toolchain file appends to these, so clearing them stops the flags piling up across configures
         "-DCMAKE_C_FLAGS=",
         "-DCMAKE_CXX_FLAGS="
@@ -88,7 +89,7 @@ function Invoke-Build {
     Get-Git | Out-Null
     $tools = Get-Toolchain
 
-    Write-Step "Preparing the build ($BuildType)"
+    Write-Step "Preparing the $($Role.ToLower()) board build ($BuildType)"
     Invoke-Configure $tools | Out-Null
     if ($script:ToolExitCode -ne 0) {
         # A cache left by different tool versions or a moved folder cannot be reconfigured in place
@@ -167,30 +168,34 @@ function Wait-ForDfu([string]$Dfu, [int]$Seconds) {
     return $false
 }
 
-# Asks running firmware to jump to the bootloader over its USB console. False when there is no single console or the board never reached DFU
-function Request-DfuOverConsole([string]$Dfu) {
-    $consoles = @(Get-PnpDevices $ConsolePnpId | Where-Object { $_.Name -match '\((COM\d+)\)' } | ForEach-Object {
-        [void]($_.Name -match '\((COM\d+)\)')
-        $Matches[1]
-    })
-    if ($consoles.Count -ne 1) {
+# Runs the ground station's reboot helper and returns its exit code
+function Invoke-RebootHelper([string[]]$Options) {
+    Push-Location $GroundDir
+    try {
+        Invoke-Tool $VenvPython (@("-m", "yoyo_ground.cli.reboot", "--role", $Role.ToLower()) + $Options) -Echo | Out-Null
+    } finally {
+        Pop-Location
+    }
+    return $script:ToolExitCode
+}
+
+# Asks running firmware to reboot into the bootloader over the ground protocol. False when it could not be asked or never reached DFU
+function Request-DfuOverProtocol([string]$Dfu) {
+    # The protocol is spoken by the ground station's Python code
+    if (-not (Test-GroundVenv)) {
+        Write-Note "The ground station is not installed, so the board cannot be rebooted from here."
         return $false
     }
-    Write-Note "Found the board's console on $($consoles[0]), asking it to enter flashing mode."
-    $port = $null
-    try {
-        $port = New-Object System.IO.Ports.SerialPort $consoles[0], 115200
-        $port.DtrEnable = $true
-        $port.WriteTimeout = 1000
-        $port.Open()
-        $port.Write("dfu`r`n")
-        Start-Sleep -Milliseconds 300
-        $port.Close()
-    } catch {
-        # The port disappears mid-write once the board has jumped, so only a failed open matters
-        if ($port -and -not $port.IsOpen -and ($_.Exception.Message -match 'denied|in use')) {
-            Write-Note "$($consoles[0]) is in use by another program. Close any serial monitor and try again."
+    $code = Invoke-RebootHelper @()
+    # Exit code 3: the board is not the one this firmware was built for
+    if ($code -eq 3) {
+        if (-not (Read-YesNo "This is $($Role.ToLower()) firmware. Flash it to this board anyway?")) {
+            Stop-WithError "Flashing cancelled. The firmware was built but not sent to the board."
         }
+        $code = Invoke-RebootHelper @("--override")
+    }
+    if ($code -ne 0) {
+        return $false
     }
     return Wait-ForDfu $Dfu 15
 }
@@ -217,11 +222,10 @@ function Enter-Dfu([string]$Dfu) {
         Write-Ok "Board is in flashing (DFU) mode"
         return
     }
-    if ((Request-DfuOverConsole $Dfu) -and (Assert-OneDfuDevice $Dfu)) {
+    if ((Request-DfuOverProtocol $Dfu) -and (Assert-OneDfuDevice $Dfu)) {
         Write-Ok "Board is in flashing (DFU) mode"
         return
     }
-    # TODO: Set up hands-free flashing of the flight firmware through its USB console
     while ($true) {
         Write-Host ""
         Write-Host "    The board needs to be put into flashing (DFU) mode:" -ForegroundColor Yellow
@@ -366,6 +370,37 @@ file you created; move that file somewhere else and run the script again.
     Write-Ok "Updated to the latest version ($behind new change(s))."
 }
 
+# ---------------------------------------------------------------- ground station
+
+function Invoke-GroundStation {
+    Assert-ProjectFolder
+    Write-Step "Checking the ground station"
+    if (-not (Test-GroundVenv)) {
+        Stop-WithError "Python $PythonSeries or the ground station packages are not installed.`n$InstallHint"
+    }
+    # Picks up a requirements.txt changed by an update
+    if (-not (Sync-GroundPackages)) {
+        Stop-WithError "The ground station packages could not be updated. The messages above say why.`nCheck the internet connection and try again."
+    }
+    Write-Ok $VenvPython
+
+    Write-Step "Running the ground station"
+    # Only the exit code decides failure, never output on stderr
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    Push-Location $GroundDir
+    try {
+        & $VenvPython -m yoyo_ground
+        $code = $LASTEXITCODE
+    } finally {
+        Pop-Location
+        $ErrorActionPreference = $previous
+    }
+    if ($code -ne 0) {
+        Stop-WithError "The ground station stopped with an error (code $code). The messages above say why."
+    }
+}
+
 # ---------------------------------------------------------------- main
 
 Invoke-Main {
@@ -379,6 +414,9 @@ Invoke-Main {
         }
         "Update" {
             Invoke-Update
+        }
+        "GroundStation" {
+            Invoke-GroundStation
         }
     }
 }

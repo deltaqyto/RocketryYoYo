@@ -1,4 +1,4 @@
-# Installs everything the build, flash and update scripts need
+# Installs everything the build, flash, update and ground station scripts need
 
 . (Join-Path $PSScriptRoot "common.ps1")
 
@@ -13,7 +13,7 @@ function Update-SessionPath {
 }
 
 # True once the package is installed. Asks first, since winget may raise a Windows permission prompt
-function Install-WithWinget([string]$Id, [string]$Name) {
+function Install-WithWinget([string]$Id, [string]$Name, [string]$Version = "") {
     if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
         Write-Note "The Windows package installer (winget) is not available, so $Name has to be installed by hand."
         return $false
@@ -21,7 +21,11 @@ function Install-WithWinget([string]$Id, [string]$Name) {
     if (-not (Read-YesNo "Install $Name now? Windows may ask for permission.")) {
         return $false
     }
-    Invoke-Tool "winget.exe" @("install", "--id", $Id, "--exact", "--source", "winget", "--accept-package-agreements", "--accept-source-agreements") -Echo | Out-Null
+    $arguments = @("install", "--id", $Id, "--exact", "--source", "winget", "--accept-package-agreements", "--accept-source-agreements")
+    if ($Version) {
+        $arguments += @("--version", $Version)
+    }
+    Invoke-Tool "winget.exe" $arguments -Echo | Out-Null
     Update-SessionPath
     if ($script:ToolExitCode -ne 0) {
         Write-Note "The installer reported a problem (code $script:ToolExitCode)."
@@ -142,6 +146,88 @@ function Install-DfuUtil {
     return $true
 }
 
+function Install-Python {
+    Write-Step "Python $PythonSeries"
+    $python = Find-Python
+    if (-not $python) {
+        if (Install-WithWinget "Python.Python.3.14" "Python $PythonVersion" $PythonVersion) {
+            $python = Find-Python
+        }
+    }
+    if (-not $python) {
+        return $null
+    }
+    Write-Ok $python
+    return $python
+}
+
+function Install-GroundStation([string]$Python) {
+    Write-Step "Ground station packages"
+    if (-not (Test-GroundVenv)) {
+        # Rebuilt from scratch, since an environment cannot be moved onto another interpreter
+        if (Test-Path $VenvDir) {
+            Remove-Item -Recurse -Force -Path $VenvDir
+        }
+        Invoke-Tool $Python @("-m", "venv", $VenvDir) -Echo | Out-Null
+        if ($script:ToolExitCode -ne 0 -or -not (Test-GroundVenv)) {
+            Write-Note "The Python environment could not be created."
+            return $false
+        }
+    }
+    if (-not (Sync-GroundPackages)) {
+        Write-Note "The packages did not install."
+        return $false
+    }
+    Write-Ok $VenvDir
+    return $true
+}
+
+function Install-Node {
+    Write-Step "Node.js"
+    $node = Find-Node
+    if (-not $node) {
+        if (Install-WithWinget "OpenJS.NodeJS.LTS" "Node.js LTS") {
+            $node = Find-Node
+        }
+    }
+    if (-not $node) {
+        return $false
+    }
+    Write-Ok $node
+    return $true
+}
+
+# Installs the webui packages the ground station launch scripts need
+function Install-WebUIPackages([string]$Node) {
+    Write-Step "Ground station web interface packages"
+    $webui = Join-Path $GroundDir "webui"
+    if (Test-Path (Join-Path $webui "node_modules")) {
+        Write-Ok $webui
+        return $true
+    }
+    $npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
+    if (-not $npm) {
+        $npmPath = Join-Path (Split-Path $Node) "npm.cmd"
+        if (Test-Path $npmPath) {
+            $npm = @{ Source = $npmPath }
+        }
+    }
+    if (-not $npm) {
+        return $false
+    }
+    Push-Location $webui
+    try {
+        Invoke-Tool $npm.Source @("install") -Echo | Out-Null
+        if ($script:ToolExitCode -ne 0) {
+            return $false
+        }
+    } finally {
+        Pop-Location
+    }
+    Write-Ok $webui
+    return $true
+}
+
 $GitHelp = @"
 Git:
   Install it from https://git-scm.com/download/win (the default options are fine).
@@ -171,6 +257,32 @@ dfu-util:
      dfu-util.exe sits directly inside tools\dfu-util.
 "@
 
+$PythonHelp = @"
+Python ${PythonVersion}:
+  1. Download the Windows installer (64-bit) from
+     https://www.python.org/downloads/release/python-$($PythonVersion -replace '\.', '')/
+  2. Run it with the default options.
+  3. Run install.bat again to set up the ground station packages.
+"@
+
+$NodeHelp = @"
+Node.js:
+  Install it from https://nodejs.org/ (the LTS installer with the default
+  options), then run install.bat again.
+"@
+
+$WebUIHelp = @"
+Ground station web interface packages:
+  Check the internet connection and run install.bat again. If it still
+  fails, send the messages above to a developer.
+"@
+
+$GroundStationHelp = @"
+Ground station packages:
+  Check the internet connection and run install.bat again. If it still
+  fails, send the messages above to a developer.
+"@
+
 Invoke-Main {
     Assert-ProjectFolder
     $help = @()
@@ -182,6 +294,18 @@ Invoke-Main {
     }
     if (-not (Install-DfuUtil)) {
         $help += $DfuUtilHelp
+    }
+    $python = Install-Python
+    if (-not $python) {
+        $help += $PythonHelp
+    } elseif (-not (Install-GroundStation $python)) {
+        $help += $GroundStationHelp
+    }
+    $node = Install-Node
+    if (-not $node) {
+        $help += $NodeHelp
+    } elseif (-not (Install-WebUIPackages $node)) {
+        $help += $WebUIHelp
     }
     if ($help.Count -gt 0) {
         Stop-WithError ("Some software is still missing. Install it as described below, then run install.bat again to check.`n`n" + ($help -join "`n"))

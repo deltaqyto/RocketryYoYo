@@ -1,0 +1,15 @@
+/* Design tokens used across the whole app. */
+
+:root {
+  --bg: #14171c;
+  --panel: #1d222b;
+  --panel-2: #242b36;
+  --text: #d7dde6;
+  --muted: #8a94a3;
+  --accent: #4da3ff;
+  --ok: #4cc38a;
+  --warn: #e5b95c;
+  --bad: #e5695c;
+  --border: #313a47;
+  font-family: system-ui, "Segoe UI", sans-serif;
+}

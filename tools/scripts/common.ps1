@@ -15,6 +15,15 @@ $BundleVersions = @{
     "ninja" = "1.13.1+st.1"
 }
 
+# Any python in the same series is accepted
+$PythonVersion = "3.14.10"
+$PythonSeries = "3.14"
+$GroundDir = Join-Path $RepoRoot "ground_station"
+$VenvDir = Join-Path $GroundDir ".venv"
+$VenvPython = Join-Path $VenvDir "Scripts\python.exe"
+# Holds the hash of the requirements.txt last installed into the environment
+$PackageStamp = Join-Path $VenvDir "requirements.sha256"
+
 # ---------------------------------------------------------------- output
 
 function Write-Step([string]$Text) {
@@ -238,4 +247,80 @@ function Find-DfuUtil {
         return $onPath.Source
     }
     return $null
+}
+
+# ---------------------------------------------------------------- node
+
+function Find-Node {
+    $onPath = Get-Command node.exe -ErrorAction SilentlyContinue
+    if ($onPath) {
+        return $onPath.Source
+    }
+    return Find-FirstFile @(
+        "$env:ProgramFiles\nodejs\node.exe",
+        "${env:ProgramFiles(x86)}\nodejs\node.exe",
+        "$env:LOCALAPPDATA\Programs\nodejs\node.exe"
+    )
+}
+
+# ---------------------------------------------------------------- python
+
+# The interpreter's x.y.z, or $null if it does not run
+function Get-PythonVersion([string]$Exe, [string[]]$Prefix = @()) {
+    # Spaces and quotes are mangled on the way to a native program, so the script avoids both
+    $lines = @(Invoke-Tool $Exe ($Prefix + @("-c", "import sys;print(*sys.version_info[:3],sep=chr(46))")))
+    if ($script:ToolExitCode -ne 0 -or $lines.Count -eq 0) {
+        return $null
+    }
+    return $lines[-1].Trim()
+}
+
+function Test-PythonSeries([string]$Exe) {
+    return (Get-PythonVersion $Exe) -like "$PythonSeries.*"
+}
+
+# Path of an installed Python $PythonSeries, or $null
+function Find-Python {
+    $candidates = @(
+        "$env:LOCALAPPDATA\Programs\Python\Python314\python.exe",
+        "$env:ProgramFiles\Python314\python.exe"
+    )
+    # The WindowsApps python.exe is a Microsoft Store shortcut, not an interpreter
+    $candidates += @(Get-Command python.exe -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notmatch '\\WindowsApps\\' } | ForEach-Object { $_.Source })
+    $launcher = Get-Command py.exe -ErrorAction SilentlyContinue
+    if ($launcher) {
+        $lines = @(Invoke-Tool $launcher.Source @("-3.14", "-c", "import sys;print(sys.executable)"))
+        if ($script:ToolExitCode -eq 0 -and $lines.Count -gt 0) {
+            $candidates += $lines[-1].Trim()
+        }
+    }
+    foreach ($candidate in $candidates) {
+        if ((Test-Path $candidate) -and (Test-PythonSeries $candidate)) {
+            return $candidate
+        }
+    }
+    return $null
+}
+
+# False when the environment is missing, broken, or runs on another interpreter
+function Test-GroundVenv {
+    if (-not (Test-Path $VenvPython)) {
+        return $false
+    }
+    return Test-PythonSeries $VenvPython
+}
+
+# Installs requirements.txt into the environment if it has changed since the last install. False if pip failed
+function Sync-GroundPackages {
+    $requirements = Join-Path $GroundDir "requirements.txt"
+    $hash = (Get-FileHash -Path $requirements -Algorithm SHA256).Hash
+    if ((Test-Path $PackageStamp) -and ((Get-Content -Path $PackageStamp -Raw).Trim() -eq $hash)) {
+        return $true
+    }
+    Invoke-Tool $VenvPython @("-m", "pip", "install", "--disable-pip-version-check", "-r", $requirements) -Echo | Out-Null
+    if ($script:ToolExitCode -ne 0) {
+        return $false
+    }
+    Set-Content -Path $PackageStamp -Value $hash -Encoding ascii
+    return $true
 }
