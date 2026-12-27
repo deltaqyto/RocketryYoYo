@@ -68,6 +68,8 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Calibration/procedures/voltage_steps.cpp
     Core/Comms/cobsr.c
     Core/Comms/protocol/gnd_bridge.cpp
+    Core/Comms/protocol/gnd_bulk.cpp
+    Core/Comms/protocol/gnd_bulk_relay.cpp
     Core/Comms/protocol/gnd_dispatch.cpp
     Core/Comms/protocol/gnd_dispatch_calibration.cpp
     Core/Comms/protocol/gnd_dispatch_config.cpp
@@ -82,6 +84,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Comms/protocol/gnd_radio_exchange.cpp
     Core/Comms/protocol/gnd_radio_pairing.cpp
     Core/Comms/protocol/gnd_radio_uid.cpp
+    Core/Comms/protocol/gnd_stream.cpp
     Core/Comms/protocol/gnd_usb.cpp
     Core/Comms/radio_link.cpp
     Core/Comms/transfer.cpp

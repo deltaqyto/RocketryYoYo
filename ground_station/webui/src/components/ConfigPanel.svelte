@@ -3,14 +3,14 @@
   import { api, hexToBase64, base64ToHex } from "../lib/api.js";
   import { link, events, latestSeq } from "../lib/stores.js";
 
-  let recordId = 0;
-  let record = null; // {record_id, version, length, source, crc, data_b64}
-  let hex = "";
-  let version = 0;
-  let source = "measured";
-  let error = "";
-  let busy = false;
-  let pendingSet = false;
+  let recordId = $state(0);
+  let record = $state.raw(null); // {record_id, version, length, source, crc, data_b64}
+  let hex = $state("");
+  let version = $state(0);
+  let source = $state("measured");
+  let error = $state("");
+  let busy = $state(false);
+  let pendingSet = $state(false);
   // Only completions newer than the set should clear the pending badge. Taken before the
   // request, since the completion can beat the HTTP response back
   let seqAtSet = 0;
@@ -78,7 +78,7 @@
   {:else}
     <div class="row">
       <label>Record ID <input type="number" min="0" bind:value={recordId} /></label>
-      <button on:click={get} disabled={busy}>Get</button>
+      <button onclick={get} disabled={busy}>Get</button>
     </div>
 
     {#if record}
@@ -113,9 +113,9 @@
       <textarea rows="5" style="width:100%" placeholder="Payload bytes as hex" bind:value={hex}></textarea>
     </div>
     <div class="row">
-      <button class="danger" on:click={set} disabled={busy}>Set record</button>
+      <button class="danger" onclick={set} disabled={busy}>Set record</button>
       {#if pendingSet}
-        <span class="badge warn">Accepted — waiting for the completion event</span>
+        <span class="badge warn">Accepted - waiting for the completion event</span>
       {/if}
     </div>
     <p class="muted">

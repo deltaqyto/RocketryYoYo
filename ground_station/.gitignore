@@ -5,3 +5,6 @@ __pycache__/
 
 webui/node_modules/
 webui/build/
+
+# Flight logs
+logs/

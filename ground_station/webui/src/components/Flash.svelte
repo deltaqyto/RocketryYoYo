@@ -2,43 +2,48 @@
   import { onMount, onDestroy } from "svelte";
   import { api } from "../lib/api.js";
 
-  let boards = { consoles: [], dfu: [], dfu_util: true, busy: false };
-  let selected = "";
-  let source = "flight"; // "flight", "ground" or "file"
-  let file = null; // {name, b64, role}
-  let override = false;
-  let job = null;
+  let boards = $state.raw({ consoles: [], dfu: [], dfu_util: true, busy: false });
+  let selected = $state("");
+  let source = $state("flight"); // "flight", "ground" or "file"
+  let file = $state.raw(null); // {name, b64, role}
+  let job = $state.raw(null);
   let timer = null;
-  let error = "";
-  let loading = false;
+  let error = $state("");
+  let loading = $state(false);
 
   // Capitalize a protocol-supplied word for display
   function cap(s) {
     return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   }
 
-  $: targets = [
+  const targets = $derived([
     ...boards.consoles.map((c) => ({
       key: `console:${c.port}`,
-      label: `${c.port} — ${c.role ? `${cap(c.role)} board` : "Role unknown"} (${c.serial || "no serial"})`,
+      label: `${c.port} - ${c.role ? `${cap(c.role)} board` : "Role unknown"} (${c.serial || "no serial"})`,
       role: c.role,
       body: { kind: "console", port: c.port, serial: c.serial },
     })),
     ...boards.dfu.map((d) => ({
       key: `dfu:${d.serial || d.path}`,
-      label: `DFU device ${d.serial || d.path} — Role unknown`,
+      label: `DFU device ${d.serial || d.path} - Role unknown`,
       role: null,
       body: { kind: "dfu", serial: d.serial, path: d.path },
     })),
-  ];
-  $: target = targets.find((t) => t.key === selected) || null;
-  $: imageRole = source === "file" ? file && file.role : source;
-  $: needsOverride = !!target && (source !== "file" || !!file) && (!imageRole || target.role !== imageRole);
-  // An override covers one pairing of image and board only
-  $: targetRole = target && target.role;
-  $: selected, imageRole, targetRole, file, (override = false);
-  $: running = !!job && job.running;
-  $: ready = !running && (source !== "file" || !!file);
+  ]);
+  const target = $derived(targets.find((t) => t.key === selected) || null);
+  const imageRole = $derived(source === "file" ? file && file.role : source);
+  const needsOverride = $derived(!!target && (source !== "file" || !!file) && (!imageRole || target.role !== imageRole));
+  const targetRole = $derived(target && target.role);
+  // An override covers one pairing of image and board only, so reading these resets it
+  let override = $derived.by(() => {
+    selected;
+    imageRole;
+    targetRole;
+    file;
+    return false;
+  });
+  const running = $derived(!!job && job.running);
+  const ready = $derived(!running && (source !== "file" || !!file));
 
   async function refresh() {
     loading = true;
@@ -117,7 +122,7 @@
         {/each}
       </select>
     </label>
-    <button on:click={refresh} disabled={loading || running}>Refresh</button>
+    <button onclick={refresh} disabled={loading || running}>Refresh</button>
   </div>
   {#if !boards.dfu_util}
     <p class="error">dfu-util is not installed, so nothing can be flashed. Run tools\install.bat.</p>
@@ -139,7 +144,7 @@
       </select>
     </label>
     {#if source === "file"}
-      <input type="file" accept=".bin" on:change={pickFile} disabled={running} />
+      <input type="file" accept=".bin" onchange={pickFile} disabled={running} />
       {#if file}
         <span class="muted">{file.name}: {file.role ? `${cap(file.role)} board image` : "Board not stated"}</span>
       {/if}
@@ -162,11 +167,11 @@
   {/if}
 
   <div class="row">
-    <button on:click={() => start(true)} disabled={!ready || !target || !boards.dfu_util || (needsOverride && !override)}>
+    <button onclick={() => start(true)} disabled={!ready || !target || !boards.dfu_util || (needsOverride && !override)}>
       {source === "file" ? "Flash" : "Build and flash"}
     </button>
     {#if source !== "file"}
-      <button on:click={() => start(false)} disabled={!ready}>Build only</button>
+      <button onclick={() => start(false)} disabled={!ready}>Build only</button>
     {/if}
   </div>
 

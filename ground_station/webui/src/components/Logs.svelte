@@ -1,19 +1,21 @@
 <script>
+  import { onMount } from "svelte";
   import { api } from "../lib/api.js";
-  import { link, events, latestSeq } from "../lib/stores.js";
+  import { download, link, events, latestSeq } from "../lib/stores.js";
+  import LogViewer from "./logs/LogViewer.svelte";
 
   // Typed out by the operator; only the board validates it
-  let phrase = "";
-  let wiping = false; // until the completion event
+  let phrase = $state("");
+  let wiping = $state(false); // until the completion event
   // Only completions newer than the request count
   let seqAtWipe = 0;
-  let busy = false;
-  let error = "";
-  let downloaded = null; // bytes in the last download
-  let recent = [];
+  let busy = $state(false);
+  let error = $state("");
 
-  $: recent = $events.slice(0, 20);
-  $: checkWipe($events);
+  const recent = $derived($events.slice(0, 20));
+  const downloading = $derived($download.state === "running" || $download.state === "waiting");
+
+  onMount(() => events.subscribe(checkWipe));
 
   function checkWipe(list) {
     if (!wiping) return;
@@ -26,7 +28,6 @@
   async function wipe() {
     busy = true;
     error = "";
-    downloaded = null;
     seqAtWipe = latestSeq();
     try {
       const res = await api.logWipe(phrase);
@@ -40,44 +41,50 @@
     }
   }
 
-  async function download() {
-    busy = true;
+  async function run(action) {
     error = "";
-    downloaded = null;
     try {
-      const blob = await api.logDownload();
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = "yoyo_log.DMP";
-      anchor.click();
-      URL.revokeObjectURL(url);
-      downloaded = blob.size;
+      download.set(await action());
     } catch (e) {
       error = e.message;
-    } finally {
-      busy = false;
     }
   }
+
+  const kib = (bytes) => `${(bytes / 1024).toFixed(0)} KiB`;
 </script>
 
 <div class="panel">
   <h2>Flight log</h2>
+  <div class="row">
+    {#if downloading}
+      <button onclick={() => run(api.downloadCancel)}>Cancel download</button>
+    {:else}
+      <button onclick={() => run(api.downloadStart)} disabled={$link.state !== "connected" || wiping}>Download log</button>
+    {/if}
+    {#if $download.state !== "idle"}
+      <span class="badge" class:ok={$download.state === "done"} class:warn={$download.state === "waiting"} class:bad={$download.state === "failed"}>
+        {$download.state}
+      </span>
+      <span class="mono">
+        {kib($download.received)}{#if $download.total !== null} of {kib($download.total)}{/if}
+        {#if $download.state === "running"} | {kib($download.bytes_per_second)}/s{/if}
+      </span>
+    {/if}
+  </div>
+  {#if downloading && $download.total}
+    <progress value={$download.received} max={$download.total}></progress>
+  {/if}
+  {#if $download.error}
+    <p class="muted">{$download.error}</p>
+  {/if}
   {#if $link.state !== "connected"}
-    <p class="muted">Connect the link first.</p>
+    <p class="muted">Connect the link to download or wipe.</p>
   {:else}
     <div class="row">
-      <button on:click={download} disabled={busy || wiping}>Download log</button>
-      {#if downloaded !== null}
-        <span class="muted">{downloaded} bytes</span>
-      {/if}
-    </div>
-    <p class="muted">The download is the raw flash pages.</p>
-    <div class="row">
       <label>Wipe token <input type="text" bind:value={phrase} autocomplete="off" placeholder="Type the token the board expects" /></label>
-      <button class="danger" on:click={wipe} disabled={busy || wiping || phrase.trim() === ""}>Wipe log</button>
+      <button class="danger" onclick={wipe} disabled={busy || wiping || downloading || phrase.trim() === ""}>Wipe log</button>
       {#if wiping}
-        <span class="muted">Wiping…</span>
+        <span class="muted">Wiping...</span>
       {/if}
     </div>
   {/if}
@@ -85,6 +92,8 @@
     <p class="error">{error}</p>
   {/if}
 </div>
+
+<LogViewer />
 
 <div class="panel">
   <h2>Live events</h2>

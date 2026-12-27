@@ -3,10 +3,10 @@
   import { api } from "../lib/api.js";
   import { link } from "../lib/stores.js";
 
-  let port = "";
-  let busy = false;
-  let error = "";
-  let consoles = [];
+  let port = $state("");
+  let busy = $state(false);
+  let error = $state("");
+  let consoles = $state.raw([]);
 
   // Capitalize a protocol-supplied word for display
   function cap(s) {
@@ -24,13 +24,14 @@
 
   onMount(listBoards);
 
-  $: connected = $link.state === "connected";
-  $: mismatch =
+  const connected = $derived($link.state === "connected");
+  const mismatch = $derived(
     connected &&
-    $link.peer &&
-    $link.local &&
-    ($link.peer.version !== $link.local.protocol_version ||
-      $link.peer.enum_layout_id !== $link.local.enum_layout_id);
+      $link.peer &&
+      $link.local &&
+      ($link.peer.version !== $link.local.protocol_version ||
+        $link.peer.enum_layout_id !== $link.local.enum_layout_id)
+  );
 
   async function connect() {
     busy = true;
@@ -89,7 +90,7 @@
   {#if mismatch}
     <p class="error">
       PROTOCOL MISMATCH: the board and this station disagree on the protocol version
-      or enum layout. There is no compatibility across versions — update one side.
+      or enum layout. There is no compatibility across versions - update one side.
     </p>
   {/if}
 
@@ -97,14 +98,14 @@
     <select bind:value={port} disabled={connected}>
       <option value="">Attached board</option>
       {#each consoles as c (c.port)}
-        <option value={c.port}>{c.port} — {c.role ? `${cap(c.role)} board` : "Role unknown"}</option>
+        <option value={c.port}>{c.port} - {c.role ? `${cap(c.role)} board` : "Role unknown"}</option>
       {/each}
     </select>
-    <button on:click={listBoards} disabled={busy || connected}>Refresh</button>
+    <button onclick={listBoards} disabled={busy || connected}>Refresh</button>
     {#if !connected}
-      <button on:click={connect} disabled={busy}>Connect</button>
+      <button onclick={connect} disabled={busy}>Connect</button>
     {:else}
-      <button on:click={disconnect} disabled={busy}>Disconnect</button>
+      <button onclick={disconnect} disabled={busy}>Disconnect</button>
     {/if}
   </div>
 

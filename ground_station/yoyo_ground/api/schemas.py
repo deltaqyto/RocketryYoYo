@@ -35,6 +35,10 @@ class PadTemperatureBody(BaseModel):
     celsius: Optional[float] = None  # None returns to the barometer's figure
 
 
+class StreamSubscribeBody(BaseModel):
+    sources: list[int]  # flightlog record type ids. [] to stop stream
+
+
 class PyroTestModeBody(BaseModel):
     enter: bool
 

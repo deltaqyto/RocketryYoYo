@@ -229,7 +229,7 @@ namespace gnd {
                 }
 
                 if (tx_frame_length_ != 0) {
-                    if (tick.now_ticks >= tx_holdoff_deadline_) {
+                    if (tick.now_ticks >= tx_holdoff_deadline_ && tick.now_ticks >= listen_deadline_) {
                         tx_part_ = 0;
                         tx_part_count_ = 0;
                         tx_sent_ = false;
@@ -276,6 +276,10 @@ namespace gnd {
                         const uint32_t seed = randomWord(uid_[0] ^ static_cast<uint32_t>(tick.now_ticks));
                         tx_holdoff_deadline_ = tick.now_ticks + kRetryHoldoffTicks + seed % kRetryJitterTicks;
                     } else {
+                        if (!tx_echo_request_seq_) {
+                            listen_deadline_ = tick.now_ticks + kListenGapTicks;
+                        }
+
                         dropTx();
                     }
 
@@ -295,6 +299,11 @@ namespace gnd {
                     phase_ = Phase::kAwaitResponse;
                     beginListening();
                 } else {
+                    // Events and telemetry can be queued continuously, unlike responses
+                    if (!tx_echo_request_seq_) {
+                        listen_deadline_ = tick.now_ticks + kListenGapTicks;
+                    }
+
                     dropTx();
                     phase_ = Phase::kPairedIdle;
                     beginListening();

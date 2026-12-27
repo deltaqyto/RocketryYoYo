@@ -16,6 +16,7 @@
 #include "flight.h"
 #include "fsm.h"
 #include "gnd_bridge.h"
+#include "gnd_bulk.h"
 #include "gnd_dispatch.h"
 #include "gnd_radio.h"
 #include "gnd_usb.h"
@@ -97,7 +98,7 @@ void app_loop(void) {
     hardware::update(tick);
     groundRadioLink().update(tick);
     groundRadioTransport().update(tick);
-    groundBridge().update();
+    groundBridge().update(tick);
     bootloader::update();
 }
 
@@ -199,6 +200,7 @@ void app_setup(void) {
 
     if (hardware::status(hardware::Subsystem::kRadio) == DeviceStatus::kOk) {
         gnd::attachRadio(groundRadioTransport());
+        gnd::bulk::attach(groundRadioTransport(), groundRadioLink());
     }
 }
 

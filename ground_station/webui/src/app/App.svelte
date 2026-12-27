@@ -1,9 +1,11 @@
 <script>
   import { onMount } from "svelte";
   import { api, openEventSocket } from "../lib/api.js";
-  import { calibProgress, link, pushEvent } from "../lib/stores.js";
+  import { calibProgress, download, link, pushEvent } from "../lib/stores.js";
+  import { ingest, startTelemetry } from "../lib/telemetry/live.js";
   import LinkBar from "../components/LinkBar.svelte";
   import Dashboard from "../components/Dashboard.svelte";
+  import Telemetry from "../components/Telemetry.svelte";
   import Calibration from "../components/Calibration.svelte";
   import ConfigPanel from "../components/ConfigPanel.svelte";
   import Logs from "../components/Logs.svelte";
@@ -12,22 +14,29 @@
 
   const tabs = [
     ["dashboard", "Dashboard"],
+    ["telemetry", "Telemetry"],
     ["calibration", "Calibration"],
     ["config", "Config"],
     ["logs", "Logs"],
     ["pyro", "Pyro Test"],
     ["flash", "Firmware"],
   ];
-  let active = "dashboard";
+  let active = $state("dashboard");
 
   onMount(() => {
     // Prime the link state, then keep it live over the WebSocket
     api.linkState().then((s) => link.set(s)).catch(() => {});
+    api.downloadState().then((s) => download.set(s)).catch(() => {});
+    startTelemetry();
     openEventSocket((message) => {
-      if (message.kind === "link") {
+      if (message.kind === "telemetry") {
+        ingest(message);
+      } else if (message.kind === "link") {
         link.set(message);
       } else if (message.kind === "calib.progress") {
         calibProgress.set(message);
+      } else if (message.kind === "bulk_progress") {
+        download.set(message);
       } else {
         pushEvent(message);
       }
@@ -40,12 +49,14 @@
 
 <nav class="tabs">
   {#each tabs as [id, label]}
-    <button class:active={active === id} on:click={() => (active = id)}>{label}</button>
+    <button class:active={active === id} onclick={() => (active = id)}>{label}</button>
   {/each}
 </nav>
 
 {#if active === "dashboard"}
-  <Dashboard />
+  <Dashboard ontelemetry={() => (active = "telemetry")} />
+{:else if active === "telemetry"}
+  <Telemetry />
 {:else if active === "calibration"}
   <Calibration />
 {:else if active === "config"}

@@ -9,6 +9,33 @@ export const link = writable({
   peer: null,
 });
 
+// Telemetry subscription state. Samples are held outside the stores, so subscribers never update per sample
+export const stream = writable({
+  sources: [],
+  since: 0, // when `sources` was last set, ms epoch
+  lastSources: [], // offered as a re-subscribe once `sources` empties
+  subscribing: false,
+  error: "",
+  catalogue: null,
+  stopped: "", // why the backend stopped the stream
+  stats: {
+    frames: 0,
+    samplesPerSecond: 0,
+    dropped: 0,
+    overwritten: 0,
+    lastFrameAt: 0,
+    bootUs: null,
+    bootEpochMs: null,
+    calibrated: {},
+  },
+});
+
+// Record types ticked in the subscribe panel
+export const selection = writable([10, 5, 8]);
+
+// The log download job, fed by GET /api/log/download and the /ws "bulk_progress" messages
+export const download = writable({ state: "idle", received: 0, total: null, bytes_per_second: 0, error: null, file_id: null });
+
 // Latest calibration runner snapshot
 export const calibProgress = writable(null);
 

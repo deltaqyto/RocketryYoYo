@@ -9,7 +9,9 @@
 
 #include "bootloader.h"
 #include "fsm.h"
+#include "gnd_bulk.h"
 #include "gnd_frame.h"
+#include "gnd_stream.h"
 #include "gnd_transport.h"
 
 namespace {
@@ -203,8 +205,13 @@ namespace {
             case CommandCode::kPyroReset:
                 handlePyroReset(id);
                 break;
+            case CommandCode::kStreamSubscribe:
+                gnd::stream::handleSubscribe(frame, id);
+                break;
+            case CommandCode::kBulkSessionOpen:
+                gnd::bulk::handleOpen(frame, id, g_reply == g_radio_transport);
+                break;
             default:
-                // TODO: implement stream.subscribe
                 refuse(code, id, RefusalCode::kNotSupported);
                 break;
         }
@@ -231,6 +238,7 @@ namespace {
 
             if (g_reply == g_peer) {
                 g_linked = false;
+                gnd::stream::stop();
             }
 
             return;
@@ -246,6 +254,10 @@ namespace {
 
         g_have_last_request = false;
         restartEvents();
+
+        // A new session starts with nothing subscribed and no transfer running
+        gnd::stream::stop();
+        gnd::bulk::stop();
 
         send(MessageType::kHelloAck, frame.header.id, static_cast<uint16_t>(kNoCommand), payload, sizeof(payload));
     }
@@ -372,11 +384,19 @@ namespace gnd {
 
             g_linked = false;
             g_have_last_request = false;
+            stream::stop();
+            bulk::stop();
             detail::dropDeferred();
             detail::dropLogWipeReport();
         }
 
         g_was_ground = ground;
+
+        if (fsm::active() == fsm::StateId::kPyroTest) {
+            stream::stop();
+        }
+
+        bulk::update(tick, g_pending_length == 0);
 
         if (g_linked && g_pending_length == 0 && g_peer->hasRoom()) {
             g_reply = g_peer;
@@ -389,6 +409,11 @@ namespace gnd {
 
             if (g_pending_length == 0 && g_peer->hasRoom()) {
                 detail::emitEvent(tick);
+            }
+
+            // Telemetry goes out behind the events, while transport room is left
+            if (g_pending_length == 0 && g_peer->hasRoom()) {
+                stream::pump();
             }
         }
 

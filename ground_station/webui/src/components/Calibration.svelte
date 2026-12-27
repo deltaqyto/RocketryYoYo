@@ -5,7 +5,7 @@
 
   // Procedure id -> name table. The backend only returns bare u8 ids; these ids follow the
   // firmware enum ProcedureId in Core/Calibration/procedure.h (declaration order 0..8).
-  // Best-effort labels — if a code shows as "procedure N", extend this table rather
+  // Best-effort labels - if a code shows as "procedure N", extend this table rather
   // than guessing.
   const PROCEDURES = [
     { id: 0, name: "poses" },
@@ -26,46 +26,50 @@
   function procName(id) {
     const p = PROCEDURES.find((p) => p.id === id);
     const name = p ? p.name : `procedure ${id}`;
-    // Display label only — the table above keeps the firmware enum spelling
+    // Display label only - the table above keeps the firmware enum spelling
     return name.charAt(0).toUpperCase() + name.slice(1);
   }
 
-  let procedures = null; // array of u8 ids from GET /api/calib/procedures
-  let selected = null;
-  let startedId = null; // id we last started successfully (null if unknown, e.g. after reload)
-  let recordId = 0; // unity/forget record id (0 = all for unity)
-  let padCelsius = null;
-  let error = "";
-  let busy = false;
+  let procedures = $state.raw(null); // array of u8 ids from GET /api/calib/procedures
+  let selected = $state(null);
+  let startedId = $state(null); // id we last started successfully (null if unknown, e.g. after reload)
+  let recordId = $state(0); // unity/forget record id (0 = all for unity)
+  let padCelsius = $state(null);
+  let error = $state("");
+  let busy = $state(false);
   let timer = null;
   let pendingCommand = null; // "calib.unity" or "calib.forget" until its completion event
   // Only completions newer than the request count. Taken before it, since the completion
   // can beat the HTTP response back
   let seqAtRequest = 0;
 
-  $: checkCompletion($events);
-
   // The backend pushes calib.progress over /ws whenever the runner snapshot changes;
   // the store is the single source of truth, refreshProgress() only re-syncs it.
-  $: progress = $calibProgress;
+  const progress = $derived($calibProgress);
 
   // The backend sends runner_state as an int plus the decoded name; key off the name so
   // this keeps working if the enum layout ever shifts.
-  $: running = !!progress && progress.runner_state_name === "running";
-  $: finishNote = !running
-    ? ""
-    : startedId === null
-    ? "Unknown which procedure is running after a page reload — abort and restart it instead."
-    : FINISHABLE.has(startedId)
-    ? ""
-    : `${procName(startedId)} ignores calib.finish (it needs its full set) — use Abort.`;
+  const running = $derived(!!progress && progress.runner_state_name === "running");
+  const finishNote = $derived(
+    !running
+      ? ""
+      : startedId === null
+      ? "Unknown which procedure is running after a page reload - abort and restart it instead."
+      : FINISHABLE.has(startedId)
+      ? ""
+      : `${procName(startedId)} ignores calib.finish (it needs its full set) - use Abort.`
+  );
 
   // Fetch the list once connected, and again after a reconnect
-  $: if ($link.state !== "connected") {
-    procedures = null;
-  } else if (procedures === null) {
-    refreshProcedures();
-  }
+  $effect(() => {
+    if ($link.state !== "connected") {
+      procedures = null;
+    } else if (procedures === null) {
+      refreshProcedures();
+    }
+  });
+
+  onMount(() => events.subscribe(checkCompletion));
 
   onMount(() => {
     refreshProgress();
@@ -193,7 +197,7 @@
       <p class="error">{error}</p>
     {/if}
     {#if !procedures}
-      <p class="muted">Loading…</p>
+      <p class="muted">Loading...</p>
     {:else if !procedures.length}
       <p class="muted">The board reports no procedures.</p>
     {:else}
@@ -204,14 +208,14 @@
         </label>
       {/each}
       <div class="row">
-        <button on:click={start} disabled={busy || selected === null}>Start</button>
+        <button onclick={start} disabled={busy || selected === null}>Start</button>
         <button
           class="danger"
-          on:click={abort}
+          onclick={abort}
           disabled={busy || !running}
         >Abort</button>
         {#if running && FINISHABLE.has(startedId)}
-          <button on:click={finish} disabled={busy}>Finish early</button>
+          <button onclick={finish} disabled={busy}>Finish early</button>
         {/if}
       </div>
       {#if finishNote}
@@ -228,15 +232,15 @@
         <span>
           Progress {progress.progress} / {progress.goal}
         </span>
-        <span>Residual {progress.residual >= 0 ? progress.residual.toFixed(3) : "—"}</span>
+        <span>Residual {progress.residual >= 0 ? progress.residual.toFixed(3) : "-"}</span>
       </div>
     {/if}
 
     <h2>Records</h2>
     <div class="row">
       <label>Record ID <input type="number" min="0" bind:value={recordId} /></label>
-      <button on:click={unity} disabled={busy}>Unity (0 = all)</button>
-      <button class="danger" on:click={forget} disabled={busy || recordId === null}>Forget</button>
+      <button onclick={unity} disabled={busy}>Unity (0 = all)</button>
+      <button class="danger" onclick={forget} disabled={busy || recordId === null}>Forget</button>
     </div>
     <p class="muted">
       Per-boot records (servo_zero, pad) are measured on every power-up and cannot be
@@ -245,9 +249,9 @@
 
     <h2>Operator inputs</h2>
     <div class="row">
-      <label>Pad temperature (°C) <input type="number" step="0.1" bind:value={padCelsius} /></label>
-      <button on:click={() => act(() => api.calibInput(padCelsius))} disabled={busy || padCelsius === null}>Set</button>
-      <button on:click={() => act(() => api.calibInput(null))} disabled={busy}>Use barometer</button>
+      <label>Pad temperature (degC) <input type="number" step="0.1" bind:value={padCelsius} /></label>
+      <button onclick={() => act(() => api.calibInput(padCelsius))} disabled={busy || padCelsius === null}>Set</button>
+      <button onclick={() => act(() => api.calibInput(null))} disabled={busy}>Use barometer</button>
     </div>
   {/if}
 </div>

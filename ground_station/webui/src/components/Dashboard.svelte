@@ -1,19 +1,14 @@
 <script>
   import { onMount, onDestroy } from "svelte";
   import { api } from "../lib/api.js";
-  import { link, events } from "../lib/stores.js";
+  import { link, events, stream } from "../lib/stores.js";
 
-  let status = null;
-  let fsm = null;
-  let error = "";
+  let { ontelemetry } = $props();
+
+  let status = $state.raw(null);
+  let fsm = $state.raw(null);
+  let error = $state("");
   let timer = null;
-
-  // Telemetry frames arrive as WS `telemetry` messages on the events ring buffer.
-  // Decoding is a later phase; for now we just count them and keep the last stamp.
-  let telCount = 0;
-  let telAt = "";
-  let unsubEvents = null;
-  let prevHead = null;
 
   // Capitalize a protocol-supplied word for display
   function cap(s) {
@@ -39,26 +34,13 @@
       await refresh();
       await refreshGround();
     }, 2000);
-    unsubEvents = events.subscribe((list) => {
-      const head = list[0];
-      if (head && head !== prevHead) {
-        prevHead = head;
-        if (head.kind === "telemetry") {
-          telCount += 1;
-          telAt = head.at;
-        }
-      }
-    });
   });
-  onDestroy(() => {
-    clearInterval(timer);
-    if (unsubEvents) unsubEvents();
-  });
+  onDestroy(() => clearInterval(timer));
 
   // State ids in the firmware's enum order
   const STATES = ["calibration", "armed", "boost", "burnout", "coast", "apogee", "drogue_descent", "main", "main_descent", "landed", "error", "bench", "pyro_test"];
-  let target = 0;
-  let ground = null; // only a ground board answers
+  let target = $state(0);
+  let ground = $state.raw(null); // only a ground board answers
 
   async function control(fn) {
     try {
@@ -93,7 +75,7 @@
   {:else if error}
     <p class="error">{error}</p>
   {:else if !status}
-    <p class="muted">Loading…</p>
+    <p class="muted">Loading...</p>
   {:else}
     <div class="row">
       <strong>FSM:</strong>
@@ -131,7 +113,7 @@
   {/if}
   {#if $link.state === "connected"}
     <div class="row">
-      <button on:click={() => control(api.diagEnter)}>Enter bench</button>
+      <button onclick={() => control(api.diagEnter)}>Enter bench</button>
       <label>
         State
         <select bind:value={target}>
@@ -140,7 +122,7 @@
           {/each}
         </select>
       </label>
-      <button class="danger" on:click={jump}>Force state</button>
+      <button class="danger" onclick={jump}>Force state</button>
     </div>
   {/if}
 </div>
@@ -151,22 +133,23 @@
     <div class="row">
       <span class="badge" class:ok={ground.paired} class:bad={!ground.paired}>{ground.paired ? "Paired" : "Not paired"}</span>
       <span class="muted">Radio {ground.radio}</span>
-      <span class="mono">Delivered {ground.delivered} · Failed {ground.failed} · Received {ground.received} · Lost {ground.lost} · Retransmits {ground.retransmits}</span>
+      <span class="mono">Delivered {ground.delivered} | Failed {ground.failed} | Received {ground.received} | Lost {ground.lost} | Retransmits {ground.retransmits}</span>
     </div>
   </div>
 {/if}
 
 <div class="panel">
   <h2>Telemetry</h2>
-  {#if telCount === 0}
-    <p class="muted">No frames received yet.</p>
-  {:else}
-    <div class="row">
-      <span class="badge ok">{telCount} frame{telCount === 1 ? "" : "s"}</span>
-      <span class="muted">Last at {telAt}</span>
-    </div>
-    <p class="muted">Frames are counted only — decoding arrives in a later phase.</p>
-  {/if}
+  <div class="row">
+    <span class="badge" class:ok={$stream.sources.length}>{$stream.sources.length ? "Subscribed" : "Not subscribed"}</span>
+    <span class="mono">
+      Frames {$stream.stats.frames} | {$stream.stats.samplesPerSecond} samples/s | Dropped frames {$stream.stats.dropped}
+    </span>
+    {#if $stream.stats.lastFrameAt}
+      <span class="muted">Last at {new Date($stream.stats.lastFrameAt).toLocaleTimeString()}</span>
+    {/if}
+    <button onclick={() => ontelemetry()}>Open telemetry</button>
+  </div>
 </div>
 
 <div class="panel">

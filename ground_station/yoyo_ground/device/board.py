@@ -106,6 +106,8 @@ class BoardClient:
         self.on_event = on_event
         self.on_telemetry = on_telemetry
         self.on_lost = on_lost
+        self.on_linked: Optional[Callable[[], None]] = None  # after every successful handshake
+        self.on_bulk: Optional[Callable[[Frame], None]] = None  # BULK_DATA and BULK_CTRL
         self._hello_id: Optional[int] = None
         self._connected = False
         self.peer: Optional[dict] = None  # HELLO_ACK contents, None while no flight board is linked
@@ -161,6 +163,8 @@ class BoardClient:
                 raise
             self.peer = None
             raise BoardRefusal(exc.code) from None
+        if self.on_linked is not None:
+            self.on_linked()
 
     async def _handshake(self, timeout: float) -> dict:
         loop = asyncio.get_running_loop()
@@ -203,7 +207,7 @@ class BoardClient:
         Returns the response payload after the status byte for OK. Raises
         BoardRefusal for refusals, RequestTimeout on silence, LinkLostError if
         the transport dies. Slow commands answer Accepted here; their completion
-        arrives later as an EVENT — await wait_deferred(code) for it.
+        arrives later as an EVENT - await wait_deferred(code) for it.
         """
         if not self._connected:
             raise LinkLostError("link is down")
@@ -283,6 +287,10 @@ class BoardClient:
         if frame.type == MessageType.TELEMETRY:
             if self.on_telemetry is not None:
                 self.on_telemetry(frame)
+            return
+        if frame.type in (MessageType.BULK_DATA, MessageType.BULK_CTRL):
+            if self.on_bulk is not None:
+                self.on_bulk(frame)
             return
         log.debug("Ignoring unsolicited %s frame (code %#06x)", frame.type.name, frame.code)
 

@@ -79,7 +79,7 @@ namespace gnd {
         kConfigSet = 0x0502, ///< config.set: u16 record id, u8 version, u8 source, u16 byte count, then the bytes. Answers accepted. Completion arrives as an event
 
         // stream
-        kStreamSubscribe = 0x0601, ///< stream.subscribe: sample set id + rate ceiling
+        kStreamSubscribe = 0x0601, ///< stream.subscribe: u32 source bitmask (bit N selects flightlog record type N). Empty mask stops
 
         // pyro
         kPyroTestMode = 0x0701, ///< pyro.test.mode: u8 mode, 0 = enter test state, 1 = exit

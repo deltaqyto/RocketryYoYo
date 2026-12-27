@@ -68,6 +68,9 @@ export const api = {
 
   calibInput: (celsius) => request("POST", "/api/calib/input", { celsius }),
 
+  // telemetry
+  streamSubscribe: (sources) => request("POST", "/api/stream/subscribe", { sources }),
+
   // ground board
   groundStatus: () => request("GET", "/api/ground/status"),
 
@@ -81,13 +84,19 @@ export const api = {
     }),
 
   // log
-  logDownload: async () => {
-    const res = await fetch("/api/log/download");
+  downloadState: () => request("GET", "/api/log/download"),
+  downloadStart: () => request("POST", "/api/log/download"),
+  downloadCancel: () => request("DELETE", "/api/log/download"),
+  logFiles: () => request("GET", "/api/log/files"),
+  logSummary: (file) => request("GET", `/api/log/files/${file}/summary`),
+  logRun: (file, run) => request("GET", `/api/log/files/${file}/runs/${run}`),
+  logUpload: async (blob) => {
+    const res = await fetch("/api/log/files", { method: "POST", body: blob });
+    const data = await res.json().catch(() => null);
     if (!res.ok) {
-      const data = await res.json().catch(() => null);
       throw apiError(res.status, data && data.detail);
     }
-    return res.blob();
+    return data;
   },
   logWipe: (token) => request("POST", "/api/log/wipe", { token }),
 

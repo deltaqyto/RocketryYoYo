@@ -54,6 +54,12 @@ namespace gnd {
         /// Pump pairing, transmissions, retries and reassembly. Call every loop pass after Radio::update() and RadioLink::update()
         void update(const clock::Tick& tick);
 
+        /// Lend the radio out without unpairing. False while a frame or packet is still going out
+        bool pause();
+
+        /// Take the radio back after pause()
+        void resume();
+
         /// Drop the pairing and stop receiving
         void suspend();
 
@@ -148,7 +154,9 @@ namespace gnd {
         uint64_t rx_part_deadline_ = 0;
 
         uint64_t tx_holdoff_deadline_ = 0; ///< A failed send must wait before re-sending
+        uint64_t listen_deadline_ = 0; ///< No new frame is started before this
         bool suspended_ = false;
+        bool paused_ = false;
 
         // Pairing state
         uint32_t peer_uid_[3] = {};

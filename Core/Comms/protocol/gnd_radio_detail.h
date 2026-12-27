@@ -52,6 +52,10 @@ namespace gnd {
         inline constexpr uint64_t kRetryHoldoffTicks = 10ull * kTicksPerMs;
         inline constexpr uint64_t kRetryJitterTicks = 30ull * kTicksPerMs;
 
+        // TODO: Tune this value
+        /// Listening time after a frame that answers nothing, so back to back frames cannot shut the peer out
+        inline constexpr uint64_t kListenGapTicks = 10ull * kTicksPerMs;
+
         /// Longest gap between parts before a part-received frame stops holding off our own transmissions
         inline constexpr uint64_t kReassemblyQuietTicks = 50ull * kTicksPerMs;
 

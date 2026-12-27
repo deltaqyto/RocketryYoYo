@@ -36,6 +36,15 @@ nav.tabs button.active {
   color: var(--accent);
 }
 
+.plot {
+  width: 100%;
+}
+
+.plot .u-legend {
+  font-size: 0.8rem;
+  text-align: left;
+}
+
 table {
   border-collapse: collapse;
   width: 100%;

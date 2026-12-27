@@ -23,7 +23,7 @@ CONSOLE_PID = 0x0001
 # STM32 system bootloader
 DFU_ID = "0483:df11"
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 @dataclass(frozen=True)

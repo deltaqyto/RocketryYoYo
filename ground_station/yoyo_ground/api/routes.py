@@ -5,11 +5,12 @@ import base64
 import struct
 from typing import Any, Optional
 
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException
 
 from ..device import devices, flashing
 from ..device.board import Accepted
 from .decoders import NO_DRIVER, decode_calib_progress, fault_names, fsm_state_name
+from .download import DownloadJob
 from .link_manager import LinkManager
 from ..wire import protocol
 from ..wire.protocol import (
@@ -30,10 +31,9 @@ from .schemas import (
     PadTemperatureBody,
     PyroFireBody,
     PyroTestModeBody,
+    StreamSubscribeBody,
 )
 
-LOG_CHUNK_BYTES = 496  # Most log bytes the board returns in one log.read response
-LOG_BUSY_RETRIES = 50  # The flash refuses reads while it programs or erases
 INPUT_PAD_TEMPERATURE = 0  # calib.input id
 
 
@@ -43,7 +43,7 @@ def sanitize_token(text: str, limit: int) -> bytes:
 
 
 def register_routes(app: FastAPI, manager: LinkManager, flasher: "flashing.FlashManager",
-                    probing: asyncio.Lock) -> None:
+                    probing: asyncio.Lock, download: DownloadJob) -> None:
     def b64(data: bytes) -> str:
         return base64.b64encode(data).decode("ascii")
 
@@ -337,6 +337,8 @@ def register_routes(app: FastAPI, manager: LinkManager, flasher: "flashing.Flash
 
     @app.post("/api/log/wipe")
     async def log_wipe(body: LogWipeBody) -> dict[str, Any]:
+        if download.active:
+            raise HTTPException(409, "cancel the log download before wiping")
         # The token goes to the flight unit as typed
         result = await manager.run(
             CommandCode.LOG_WIPE, sanitize_token(body.token, protocol.MAX_PAYLOAD)
@@ -346,45 +348,11 @@ def register_routes(app: FastAPI, manager: LinkManager, flasher: "flashing.Flash
             return {"accepted": True, "detail": "wait for the deferred.complete event"}
         return {"accepted": False, "payload_b64": b64(result)}
 
-    async def read_log_chunk(offset: int) -> bytes:
-        request = struct.pack("<IH", offset, LOG_CHUNK_BYTES)
-        for _ in range(LOG_BUSY_RETRIES):
-            try:
-                return await manager.run(CommandCode.LOG_READ, request)
-            except HTTPException as exc:
-                busy = isinstance(exc.detail, dict) and exc.detail.get("refusal") == RefusalCode.BUSY
-                if not busy:
-                    raise
-                await asyncio.sleep(0.02)
-        raise HTTPException(504, "the flash stayed busy")
-
-    @app.get("/api/log/download")
-    async def log_download() -> Response:
-        # The log as its raw flash pages, up to where it ended when the download began
-        data = bytearray()
-        total: Optional[int] = None
-        while total is None or len(data) < total:
-            payload = await read_log_chunk(len(data))
-            if len(payload) < 8:
-                raise HTTPException(502, "short log.read response")
-            offset, end = struct.unpack("<II", payload[:8])
-            total = end if total is None else total
-            chunk = payload[8:]
-            if offset != len(data) or (not chunk and len(data) < total):
-                raise HTTPException(502, "log.read made no progress")
-            data.extend(chunk[: total - len(data)])
-        return Response(
-            bytes(data),
-            media_type="application/octet-stream",
-            headers={"Content-Disposition": 'attachment; filename="yoyo_log.DMP"'},
-        )
-
     # --- stream ---
 
     @app.post("/api/stream/subscribe")
-    async def stream_subscribe() -> dict[str, Any]:
-        await manager.run(CommandCode.STREAM_SUBSCRIBE)
-        return {"ok": True}
+    async def stream_subscribe(body: StreamSubscribeBody) -> dict[str, Any]:
+        return await manager.subscribe(body.sources)
 
     # --- pyro ---
 

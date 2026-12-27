@@ -13,17 +13,19 @@
 
 namespace gnd {
 
-    Bridge::Bridge(Transport& host, RadioTransport& radio, const RadioLink& link, const Radio& device)
+    Bridge::Bridge(Transport& host, RadioTransport& radio, RadioLink& link, const Radio& device)
         : host_(host),
           radio_(radio),
           link_(link),
-          device_(device) {
+          device_(device),
+          relay_(radio, link) {
     }
 
-    void Bridge::update() {
+    void Bridge::update(const clock::Tick& tick) {
         // Nothing can be sent to an unpaired board
         if (!radio_.isPaired()) {
             up_length_ = 0;
+            relay_.abort(BulkRelay::Reason::kSilence);
         }
 
         if (up_length_ > 0 && radio_.push(up_, up_length_)) {
@@ -36,6 +38,7 @@ namespace gnd {
 
             if (received > 0 && decodeFrame(down_, received, frame)) {
                 down_length_ = received;
+                watchOpen(frame);
             }
         }
 
@@ -51,6 +54,26 @@ namespace gnd {
                 fromHost(received);
             }
         }
+
+        // Bulk frames come last, so the host is still read between them
+        const uint16_t bulk = relay_.update(tick, down_, sizeof(down_), down_length_ == 0);
+
+        if (bulk > 0) {
+            down_length_ = bulk;
+        }
+    }
+
+    void Bridge::watchOpen(const Frame& frame) {
+        // u8 status, u32 offset, u32 end, u32 page CRC
+        if (!open_pending_ || frame.header.type != MessageType::kResponse || frame.header.id != open_id_ || frame.header.code != static_cast<uint16_t>(CommandCode::kBulkSessionOpen)) {
+            return;
+        }
+
+        open_pending_ = false;
+
+        if (frame.header.length >= 13 && frame.payload[0] == static_cast<uint8_t>(ResponseStatus::kOk)) {
+            relay_.arm(open_session_, detail::get32(frame.payload + 1), detail::get32(frame.payload + 5));
+        }
     }
 
     void Bridge::fromHost(uint16_t length) {
@@ -62,9 +85,32 @@ namespace gnd {
 
         const bool request = frame.header.type == MessageType::kRequest;
 
-        if (request && (frame.header.code & kGroundCodeBit) != 0) {
+        // Bulk control from the host is for this board alone
+        if (frame.header.type == MessageType::kBulkCtrl) {
+            if (frame.header.code == static_cast<uint16_t>(CommandCode::kBulkSessionAbort) && frame.header.length >= 2 && detail::get16(frame.payload) == relay_.session()) {
+                relay_.abort(BulkRelay::Reason::kAborted);
+            }
+        } else if (request && (frame.header.code & kGroundCodeBit) != 0) {
             answer(frame);
         } else if (radio_.isPaired()) {
+            if (relay_.active()) {
+                // A new HELLO means the host has started over. It is sent on once the radio is back
+                if (frame.header.type == MessageType::kHello) {
+                    relay_.abort(BulkRelay::Reason::kAborted);
+                    up_length_ = length;
+                } else if (request) {
+                    refuse(frame, RefusalCode::kBusy);
+                }
+
+                return;
+            }
+
+            if (request && frame.header.code == static_cast<uint16_t>(CommandCode::kBulkSessionOpen) && frame.header.length >= 2) {
+                open_id_ = frame.header.id;
+                open_session_ = detail::get16(frame.payload);
+                open_pending_ = true;
+            }
+
             up_length_ = length;
         } else if (request || frame.header.type == MessageType::kHello) {
             refuse(frame, RefusalCode::kNoPeer);

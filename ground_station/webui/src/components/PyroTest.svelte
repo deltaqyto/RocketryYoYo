@@ -12,19 +12,19 @@
   ];
 
   // Read back from the board, which leaves the test state by itself
-  let inTestState = false;
+  let inTestState = $state(false);
   let timer = null;
-  let charge = 2;
-  let token = "";
-  let error = "";
-  let busy = false;
+  let charge = $state(2);
+  let token = $state("");
+  let error = $state("");
+  let busy = $state(false);
 
   // Double confirmation: stage 1 opens the dialog, stage 2 needs an explicit
   // acknowledgement checkbox. The token is only checked by the board.
-  let confirmOpen = false;
-  let acknowledged = false;
+  let confirmOpen = $state(false);
+  let acknowledged = $state(false);
 
-  $: canFire = inTestState && token.trim() !== "" && !busy;
+  const canFire = $derived(inTestState && token.trim() !== "" && !busy);
 
   // Returns true when the call succeeded so callers only mirror state on success.
   async function act(fn) {
@@ -100,11 +100,11 @@
         {inTestState ? "Pyro Test" : "Normal"}
       </span>
       {#if !inTestState}
-        <button on:click={() => setTestMode(true)} disabled={busy}>Enter pyro test state</button>
+        <button onclick={() => setTestMode(true)} disabled={busy}>Enter pyro test state</button>
       {:else}
-        <button on:click={() => setTestMode(false)} disabled={busy}>Exit pyro test state</button>
+        <button onclick={() => setTestMode(false)} disabled={busy}>Exit pyro test state</button>
       {/if}
-      <button on:click={reset} disabled={busy}>Reset</button>
+      <button onclick={reset} disabled={busy}>Reset</button>
     </div>
 
     <div class="row">
@@ -126,7 +126,7 @@
           size="20"
         />
       </label>
-      <button class="danger" on:click={askFire} disabled={!canFire}>Fire</button>
+      <button class="danger" onclick={askFire} disabled={!canFire}>Fire</button>
     </div>
   {/if}
 
@@ -138,7 +138,7 @@
 {#if confirmOpen}
   <!-- Stage 2 of the double confirmation -->
   <div class="panel" style="border-color: var(--bad)">
-    <h2>Confirm fire — {charges.find(([id]) => id === charge)[1]}</h2>
+    <h2>Confirm fire - {charges.find(([id]) => id === charge)[1]}</h2>
     <p class="error">
       This sends a fire command to a real charge. There is no way to take it back.
     </p>
@@ -149,8 +149,8 @@
       </label>
     </div>
     <div class="row">
-      <button class="danger" on:click={reallyFire} disabled={!acknowledged}>Confirm fire</button>
-      <button on:click={() => (confirmOpen = false)}>Cancel</button>
+      <button class="danger" onclick={reallyFire} disabled={!acknowledged}>Confirm fire</button>
+      <button onclick={() => (confirmOpen = false)}>Cancel</button>
     </div>
   </div>
 {/if}

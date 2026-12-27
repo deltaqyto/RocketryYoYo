@@ -42,7 +42,7 @@ namespace gnd {
 
     bool RadioTransport::push(const uint8_t* data, uint16_t length) {
         // Frames are dropped while unpaired: there is no pair address to send them on
-        if (!isPaired() || tx_frame_length_ != 0 || length == 0 || length > sizeof(tx_frame_)) {
+        if (!isPaired() || paused_ || tx_frame_length_ != 0 || length == 0 || length > sizeof(tx_frame_)) {
             return false;
         }
 
@@ -71,7 +71,33 @@ namespace gnd {
     }
 
     bool RadioTransport::hasRoom() const {
-        return isPaired() && tx_frame_length_ == 0;
+        return isPaired() && !paused_ && tx_frame_length_ == 0;
+    }
+
+    bool RadioTransport::pause() {
+        if (!isPaired() || tx_frame_length_ != 0 || link_.outcome() == RadioLink::Outcome::kPending) {
+            return false;
+        }
+
+        dropRx();
+        phase_ = Phase::kPairedIdle;
+        paused_ = true;
+
+        return true;
+    }
+
+    void RadioTransport::resume() {
+        if (!paused_) {
+            return;
+        }
+
+        paused_ = false;
+        dropRx();
+
+        // The peer was not listened for while paused, so the silence timer starts again
+        last_alive_ticks_ = clock::ticks64();
+        next_heartbeat_deadline_ = last_alive_ticks_;
+        beginListening();
     }
 
     uint16_t RadioTransport::receive(uint8_t* buffer, uint16_t capacity) {
@@ -129,6 +155,7 @@ namespace gnd {
             return;
         }
 
+        paused_ = false;
         dropTx();
         dropRx();
         radio_.flushTransmit();
@@ -150,8 +177,8 @@ namespace gnd {
     void RadioTransport::update(const clock::Tick& tick) {
         suspended_ = false;
 
-        // A packet settling in RadioLink owns the link this pass
-        if (link_.outcome() == RadioLink::Outcome::kPending) {
+        // A packet settling in RadioLink owns the link this pass, and a paused transport has lent it out
+        if (paused_ || link_.outcome() == RadioLink::Outcome::kPending) {
             return;
         }
 
