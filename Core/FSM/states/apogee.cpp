@@ -5,10 +5,14 @@
 #include "apogee.h"
 
 #include "flight.h"
+#include "hardware.h"
 #include "log_offload.h"
 #include "pyro_control.h"
+#include "servo.h"
 
 void fsm::states::Apogee::entry(const clock::Tick& tick) {
+    hardware::servo().setEnable(false);
+
     pyro_control::fire(tick, pyro_control::Charge::kDrogue);
 
     // A second copy of the log, in case the landing is rough

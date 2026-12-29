@@ -6,8 +6,14 @@
 
 #include "calibration_runner.h"
 #include "calibration_set.h"
+#include "hardware.h"
+#include "servo.h"
 
 void fsm::states::Armed::entry(const clock::Tick&) {
+    // Default into safe starting angle when armed
+    hardware::servo().setEnable(true);
+    hardware::servo().setPosition(calibration::get<calibration::ServoDefault>().angle_deg);
+
     calibration::runner::queue(calibration::ProcedureId::kPad);
     launch_.reset();
 }

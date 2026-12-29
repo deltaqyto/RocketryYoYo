@@ -232,6 +232,9 @@ def _build(run: Run, records: list[tuple[int, int, bytes]]) -> Run:
     run.start_ticks, run.end_ticks = records[0][1], records[-1][1]
     cache = _calibration([payload for kind, _, payload in records if kind == CALIBRATION_CHUNK])
 
+    servo_map = cache.get(corrections.RECORD_SERVO_MAP)
+    fin_angle = corrections.FinAngle(servo_map) if servo_map is not None else None
+
     for record_type, ticks, payload in records:
         sensor = SENSORS.get(record_type)
         if record_type is None:
@@ -240,8 +243,11 @@ def _build(run: Run, records: list[tuple[int, int, bytes]]) -> Run:
             raw, si = _sample(record_type, payload)
             table = run.tables.get(sensor.name)
             corrected_spec = tuple(item for item in sensor.si if item[0] in sensor.corrected)
+            servo = record_type == 9  # Only include it on this specific table
             if table is None:
                 columns = [*(f"raw_{name}" for name in sensor.raw), *_column_names(sensor.si), *_column_names(corrected_spec, "_cal")]
+                if servo:
+                    columns.append("fin_deg")
                 table = run.tables[sensor.name] = Table(columns, [])
             values = [*raw, *_flatten(si, sensor.si)]
             needed = _needs(record_type)
@@ -252,6 +258,9 @@ def _build(run: Run, records: list[tuple[int, int, bytes]]) -> Run:
                     values.extend(_flatten(record, corrected_spec))
                 else:
                     values.extend([None] * len(_column_names(corrected_spec)))
+            if servo:
+                # Computed fin angle
+                values.append(fin_angle.update(si["feedback"]) if fin_angle is not None else None)
             table.rows.append((ticks, *values))
         else:
             event = _event(record_type, payload)

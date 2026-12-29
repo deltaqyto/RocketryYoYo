@@ -7,7 +7,8 @@ drivers use (the same form the estimator sees via calibration::correct()):
 - gyro    = align * (scale * (raw - bias - drift))    Imu::correctGyro, imu.cpp:345
 - field   = align * (scale * (raw - bias))            Magnetometer::reading, magnetometer.cpp:257
 - battery = gain * pin_volts + offset_v               VoltageSense::correct, voltage_sense.cpp:154
-- servo current minus the no-current zero, clamped    Servo::reading, servo.cpp:218
+- servo current minus the no-current zero, clamped - Servo::reading, servo.cpp:218
+- servo fin angle from the feedback fraction, with direction hysteresis - FinAngle and calibration::servoAngle, Core/Sensing/fin_angle.cpp
 
 Records are config records (config::RecordId, Core/Storage/config_types.h),
 fetched through config.get and cached by (record id, version) with a CRC
@@ -27,34 +28,33 @@ from .catalogue import VSENSE_GAIN, VSENSE_OFFSET_V
 
 log = logging.getLogger(__name__)
 
-# config::RecordId, Core/Storage/config_types.h:11-22
+# config::RecordId, Core/Storage/config_types.h:11-x
 RECORD_ACCEL = 1
 RECORD_GYRO_THERMAL = 2
 RECORD_GYRO_SCALE = 3
 RECORD_FIELD = 4
 RECORD_BATTERY = 5
-RECORD_SERVO_MAP = 6  # angle mapping only, not used by telemetry decoding
+RECORD_SERVO_MAP = 6  # servo map over feedback fractions, with the fin-per-servo linkage ratio
 RECORD_IMU_ALIGNMENT = 7
 RECORD_FIELD_ALIGNMENT = 8
 RECORD_SERVO_CURRENT_ZERO = 9
 RECORD_PAD_RUN = 10
+RECORD_SERVO_DEFAULT = 11  # servo commanded position applied at arming
 
-# kVersion of every record in sensor_calibration.h
-RECORD_VERSION = 1
-
-# config::Source: kMissing=0, kMeasured=1, kUnity=2, kStale=3. A stale record
-# was measured on an earlier power-up; per telemetry-design.md the decoder
-# treats missing and stale alike and stays on nominal units.
+# config::Source: kMissing=0, kMeasured=1, kUnity=2, kStale=3. A stale record was measured on an earlier power-up
 SOURCE_MEASURED = 1
 SOURCE_UNITY = 2
 USABLE_SOURCES = (SOURCE_MEASURED, SOURCE_UNITY)
 
-# flightlog record type -> the calibration records it needs
+# flightlog record type -> the calibration records that correct a decoded value
 SENSOR_RECORDS: dict[int, tuple[int, ...]] = {
     4: (RECORD_FIELD, RECORD_FIELD_ALIGNMENT),  # MagSample
     8: (RECORD_BATTERY,),  # BatterySample
-    9: (RECORD_SERVO_CURRENT_ZERO,),  # ServoSample
+    9: (RECORD_SERVO_CURRENT_ZERO,),  # ServoSample current, fin angles also need the servo map
     10: (RECORD_ACCEL, RECORD_GYRO_THERMAL, RECORD_GYRO_SCALE, RECORD_IMU_ALIGNMENT),
+}
+RECONSTRUCTED_RECORDS: dict[int, tuple[int, ...]] = {
+    9: (RECORD_SERVO_MAP,)  # ServoSample fin_deg
 }
 
 
@@ -63,6 +63,7 @@ def needed_ids(sources: Iterable[int]) -> list[int]:
     ids: set[int] = set()
     for source in sources:
         ids.update(SENSOR_RECORDS.get(source, ()))
+        ids.update(RECONSTRUCTED_RECORDS.get(source, ()))
     return sorted(ids)
 
 
@@ -99,6 +100,31 @@ class BatteryCalibration:
     offset_v: float
 
 
+_SERVO_MAP_POINTS = 17  # calibration::ServoMap::kPoints
+
+
+@dataclass(frozen=True)
+class ServoMap:
+    """potentiometer fraction vs servo angle in degrees, bidirectional"""
+
+    angle_deg: tuple  # servo angles at the kPoints curve points
+    midline: tuple
+    half_width: tuple
+    direction_deadband: float
+    fin_per_servo_deg: float  # fin degrees per servo degree through the linkage
+
+
+_SERVO_POSITION_AT_MIN_PULSE = 180.0  # servo::kPositionAtMinPulse
+
+UNITY_SERVO_MAP = ServoMap(
+    tuple(i / (_SERVO_MAP_POINTS - 1) * _SERVO_POSITION_AT_MIN_PULSE for i in range(_SERVO_MAP_POINTS)),
+    tuple(i / (_SERVO_MAP_POINTS - 1) for i in range(_SERVO_MAP_POINTS)),
+    (0.0,) * _SERVO_MAP_POINTS,
+    0.02,  # calibration::ServoMap::direction_deadband default
+    1.0,  # calibration::ServoMap::fin_per_servo_deg default
+)
+
+
 def _vec3(data: bytes, offset: int) -> tuple:
     return struct.unpack_from("<3f", data, offset)
 
@@ -124,6 +150,12 @@ def _parse_battery(data: bytes) -> BatteryCalibration:
     return BatteryCalibration(gain, offset_v)
 
 
+def _parse_servo_map(data: bytes) -> ServoMap:
+    values = struct.unpack_from(f"<{3 * _SERVO_MAP_POINTS + 2}f", data, 0)
+    points = _SERVO_MAP_POINTS
+    return ServoMap(values[:points], values[points : 2 * points], values[2 * points : 3 * points], values[-2], values[-1])
+
+
 def _parse_matrix(data: bytes) -> tuple:
     return _mat3(data, 0)
 
@@ -136,17 +168,18 @@ class RecordSpec:
     parse: Any
 
 
-# Sizes follow the packed structs in sensor_calibration.h: Vec3 is 12 B,
-# Mat3 is 36 B, Drift is 16 B.
+# Sizes follow the packed structs in sensor_calibration.h: Vec3 is 12 B, Mat3 is 36 B, Drift is 16 B
 RECORD_SPECS: dict[int, RecordSpec] = {
-    RECORD_ACCEL: RecordSpec("Accel", RECORD_VERSION, 48, _parse_accel),
-    RECORD_GYRO_THERMAL: RecordSpec("GyroThermal", RECORD_VERSION, 28, _parse_gyro_thermal),
-    RECORD_GYRO_SCALE: RecordSpec("GyroScale", RECORD_VERSION, 36, _parse_gyro_scale),
-    RECORD_FIELD: RecordSpec("Field", RECORD_VERSION, 48, _parse_accel),
-    RECORD_BATTERY: RecordSpec("Battery", RECORD_VERSION, 8, _parse_battery),
-    RECORD_IMU_ALIGNMENT: RecordSpec("ImuAlignment", RECORD_VERSION, 36, _parse_matrix),
-    RECORD_FIELD_ALIGNMENT: RecordSpec("FieldAlignment", RECORD_VERSION, 36, _parse_matrix),
-    RECORD_SERVO_CURRENT_ZERO: RecordSpec("ServoCurrentZero", RECORD_VERSION, 4, lambda d: struct.unpack_from("<f", d, 0)[0]),
+    RECORD_ACCEL: RecordSpec("Accel", 1, 48, _parse_accel),
+    RECORD_GYRO_THERMAL: RecordSpec("GyroThermal", 1, 28, _parse_gyro_thermal),
+    RECORD_GYRO_SCALE: RecordSpec("GyroScale", 1, 36, _parse_gyro_scale),
+    RECORD_FIELD: RecordSpec("Field", 1, 48, _parse_accel),
+    RECORD_BATTERY: RecordSpec("Battery", 1, 8, _parse_battery),
+    RECORD_IMU_ALIGNMENT: RecordSpec("ImuAlignment", 1, 36, _parse_matrix),
+    RECORD_FIELD_ALIGNMENT: RecordSpec("FieldAlignment", 1, 36, _parse_matrix),
+    RECORD_SERVO_MAP: RecordSpec("ServoMap", 2, 4 * (3 * _SERVO_MAP_POINTS + 2), _parse_servo_map),
+    RECORD_SERVO_CURRENT_ZERO: RecordSpec("ServoCurrentZero", 1, 4, lambda d: struct.unpack_from("<f", d, 0)[0]),
+    RECORD_SERVO_DEFAULT: RecordSpec("ServoDefault", 1, 4, lambda d: struct.unpack_from("<f", d, 0)[0]),
 }
 
 
@@ -168,6 +201,51 @@ def correct_axes(axes: Axes, raw: tuple) -> tuple:
 def drift_at(drift: Drift, temperature_c: float) -> tuple:
     """calibration::driftAt(): slope_per_c * (temperature_c - reference_c)"""
     return tuple(s * (temperature_c - drift.reference_c) for s in drift.slope_per_c)
+
+
+# half_width is signed, so the sides of one curve point bracket its midline
+_RISING_SIDE = -1.0  # calibration::servoAngle kRisingSide
+_FALLING_SIDE = 1.0  # calibration::servoAngle kFallingSide
+
+
+def _curve_at(servo_map: ServoMap, point: int, side: float) -> float:
+    """Potentiometer fraction at a point"""
+    return servo_map.midline[point] + side * servo_map.half_width[point]
+
+
+def _span_of(servo_map: ServoMap, fraction: float, side: float) -> int:
+    """Get nearest span (first point provided)"""
+    points = len(servo_map.angle_deg)
+    # The potentiometer can run either way against the angle
+    ascending = _curve_at(servo_map, points - 1, side) >= _curve_at(servo_map, 0, side)
+
+    point = 0
+    while point < points - 2:
+        nxt = _curve_at(servo_map, point + 1, side)
+        if (fraction <= nxt) if ascending else (fraction >= nxt):
+            break
+        point += 1
+    return point
+
+
+def _position_in(servo_map: ServoMap, point: int, fraction: float, side: float) -> float:
+    """0 to 1. 0 if the span has no width"""
+    start = _curve_at(servo_map, point, side)
+    width = _curve_at(servo_map, point + 1, side) - start
+    if width == 0.0:
+        return 0.0
+    position = (fraction - start) / width
+    if position < 0.0:
+        return 0.0
+    return 1.0 if position > 1.0 else position
+
+
+def servo_angle(servo_map: ServoMap, fraction: float, rising: bool) -> float:
+    """calibration::servoAngle(): servo angle in degrees for a feedback fraction on one side of the hysteresis"""
+    side = _RISING_SIDE if rising else _FALLING_SIDE
+    point = _span_of(servo_map, fraction, side)
+    position = _position_in(servo_map, point, fraction, side)
+    return servo_map.angle_deg[point] + position * (servo_map.angle_deg[point + 1] - servo_map.angle_deg[point])
 
 
 # --- The cache ---
@@ -244,6 +322,30 @@ class CorrectionCache:
     def clear(self) -> None:
         self._records.clear()
         self.generation += 1
+
+
+class FinAngle:
+    """Reconstructs fin angles from logged servo feedback fractions"""
+
+    def __init__(self, servo_map: ServoMap) -> None:
+        self.servo_map = servo_map
+        # Rising until travel has moved through one band the other way
+        self.rising = True
+        # Fraction travel was last confirmed at
+        self.anchor: Optional[float] = None
+
+    def update(self, fraction: float) -> float:
+        if self.anchor is None:
+            self.anchor = fraction
+        deadband = self.servo_map.direction_deadband
+        movement = fraction - self.anchor
+        if movement >= deadband:
+            self.rising = True
+            self.anchor = fraction
+        elif movement <= -deadband:
+            self.rising = False
+            self.anchor = fraction
+        return servo_angle(self.servo_map, fraction, self.rising) * self.servo_map.fin_per_servo_deg
 
 
 # --- Applying corrections to decoded records ---

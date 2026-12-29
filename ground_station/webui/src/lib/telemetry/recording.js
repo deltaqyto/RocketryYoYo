@@ -30,6 +30,7 @@ const FIELDS = {
   9: {
     current: (r) => r.current_a,
     feedback: (r) => r.feedback,
+    fin: (r) => r.fin_deg,
   },
   10: {
     ax: (r) => r.accel_mps2[0],

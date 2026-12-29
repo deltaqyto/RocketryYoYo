@@ -19,6 +19,7 @@ namespace config {
         kFieldAlignment = 8, ///< Magnetometer rotation onto its nominal mounting
         kServoCurrentZero = 9, ///< Servo shunt reading with the motor off
         kPadRun = 10, ///< Pad means from a still window
+        kServoDefault = 11, ///< Servo commanded position applied when armed
     };
 
     /// Where a record's figures came from

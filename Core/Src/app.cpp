@@ -13,6 +13,7 @@
 #include "config_access.h"
 #include "device_modes.h"
 #include "feed_logger.h"
+#include "fin_angle.h"
 #include "flight.h"
 #include "fsm.h"
 #include "gnd_bridge.h"
@@ -218,6 +219,7 @@ void app_loop(void) {
 
     calibration::runner::update(tick);
     sensing::update(tick);
+    finangle::update(tick);
     navigation::update(tick);
     fsm::update(tick);
 

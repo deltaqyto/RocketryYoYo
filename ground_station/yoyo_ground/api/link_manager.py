@@ -83,6 +83,8 @@ class LinkManager:
         self._clients: set[WebSocket] = set()
         self._lock = asyncio.Lock()
         self.corrections = corrections.CorrectionCache()
+        self._fin_angle: Optional[corrections.FinAngle] = None
+        self._fin_angle_gen = -1
         self._telemetry_seq = 0
         self._catalogue_hash: Optional[int] = None  # last seen flightlog catalogue hash
         self._calibrating = False  # records are about to change, so none are fetched
@@ -321,6 +323,17 @@ class LinkManager:
         for note in decoded.errors:
             log.warning("Telemetry frame: %s", note)
         corrections.apply(decoded.records, self.corrections)
+
+        servo_map = self.corrections.get(corrections.RECORD_SERVO_MAP)
+        if servo_map is None:
+            servo_map = corrections.UNITY_SERVO_MAP
+
+        if (self._fin_angle is None or self._fin_angle_gen != self.corrections.generation or self._fin_angle.servo_map is not servo_map):
+            self._fin_angle = corrections.FinAngle(servo_map)
+            self._fin_angle_gen = self.corrections.generation
+        for record in decoded.records:
+            if record["type"] == 9:  # ServoSample - convert it back into fin angle before presenting
+                record["fin_deg"] = self._fin_angle.update(record["feedback"])
         self._telemetry_seq += 1
         loop.create_task(
             self.broadcast(

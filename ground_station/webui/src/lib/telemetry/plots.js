@@ -44,6 +44,7 @@ export const PLOTS = [
   },
   { id: "current", type: 9, title: "Servo current", unit: "A", channels: single("current", "I") },
   { id: "feedback", type: 9, title: "Servo feedback", unit: "fraction of full scale", channels: single("feedback", "fb") },
+  { id: "fin_angle", type: 9, title: "Fin angle", unit: "deg", channels: single("fin", "angle") },
   { id: "fit_rate", type: 15, title: "Time fit rate", unit: "ppm", channels: single("rate", "rate") },
   { id: "fit_residual", type: 15, title: "Time fit residual", unit: "ns RMS", channels: single("residual", "res") },
 ];

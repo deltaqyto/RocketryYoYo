@@ -6,6 +6,7 @@
 
 #include <string.h>
 
+#include "fin_angle.h"
 #include "hardware.h"
 #include "imu.h"
 #include "magnetometer.h"
@@ -24,6 +25,7 @@ namespace {
     calibration::ImuAlignment g_imu_alignment;
     calibration::FieldAlignment g_field_alignment;
     calibration::ServoCurrentZero g_servo_current_zero;
+    calibration::ServoDefault g_servo_default;
     calibration::Run g_pad_run = {};
 
     template <typename Record>
@@ -42,12 +44,13 @@ namespace {
         slotFor(g_imu_alignment),
         slotFor(g_field_alignment),
         slotFor(g_servo_current_zero),
+        slotFor(g_servo_default),
         slotFor(g_pad_run),
     };
 
     constexpr uint8_t kSlotCount = sizeof(g_slots) / sizeof(g_slots[0]);
 
-    constexpr uint32_t kImageBytes = sizeof(calibration::Accel) + sizeof(calibration::GyroThermal) + sizeof(calibration::GyroScale) + sizeof(calibration::Field) + sizeof(calibration::Battery) + sizeof(calibration::ServoMap) + sizeof(calibration::ImuAlignment) + sizeof(calibration::FieldAlignment) + sizeof(calibration::ServoCurrentZero) + sizeof(calibration::Run) + kSlotCount * sizeof(config::RecordHeader);
+    constexpr uint32_t kImageBytes = sizeof(calibration::Accel) + sizeof(calibration::GyroThermal) + sizeof(calibration::GyroScale) + sizeof(calibration::Field) + sizeof(calibration::Battery) + sizeof(calibration::ServoMap) + sizeof(calibration::ImuAlignment) + sizeof(calibration::FieldAlignment) + sizeof(calibration::ServoCurrentZero) + sizeof(calibration::ServoDefault) + sizeof(calibration::Run) + kSlotCount * sizeof(config::RecordHeader);
 
     static_assert(kImageBytes <= config::kMaxImageBytes, "The records must fit one copy");
 
@@ -66,6 +69,7 @@ namespace {
         {config::RecordId::kImuAlignment, "imu_align"},
         {config::RecordId::kFieldAlignment, "field_align"},
         {config::RecordId::kServoCurrentZero, "servo_zero"},
+        {config::RecordId::kServoDefault, "servo_default"},
         {config::RecordId::kPadRun, "pad"},
     };
 
@@ -137,6 +141,8 @@ bool calibration::complete() {
 }
 
 void calibration::apply() {
+    finangle::setMap(g_servo_map);
+
     if (complete()) {
         hardware::imu().setCorrection(g_accel, g_gyro_thermal, g_gyro_scale, g_imu_alignment);
         hardware::magnetometer().setCorrection(g_field, g_field_alignment);
@@ -182,6 +188,12 @@ void calibration::fillUnity(config::RecordId id) {
         case config::RecordId::kFieldAlignment:
             put(FieldAlignment{}, config::Source::kUnity);
             break;
+        case config::RecordId::kServoDefault: {
+            ServoDefault servo_default;
+            servo_default.angle_deg = 90.0f;
+            put(servo_default, config::Source::kUnity);
+            break;
+        }
         case config::RecordId::kServoCurrentZero:
         case config::RecordId::kPadRun:
             // Measured on every power-up, so never filled in

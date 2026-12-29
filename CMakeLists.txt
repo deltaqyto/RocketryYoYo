@@ -136,6 +136,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Math/math_utils.cpp
     Core/Modes/device_modes.cpp
     Core/Pyro/pyro_control.cpp
+    Core/Sensing/fin_angle.cpp
     Core/Sensing/sensing.cpp
     Core/Sensing/sensor_calibration.cpp
     Core/Sensing/time_fit.cpp

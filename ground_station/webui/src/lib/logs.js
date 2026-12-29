@@ -12,7 +12,7 @@ const COLUMNS = {
   6: ["gps", { height: ["height_m"], climb: ["velocity_down_mps", -1], satellites: ["satellites"] }],
   7: ["pps", { accuracy: ["accuracy_ns"] }],
   8: ["battery", { voltage: ["voltage_v"], average: ["average_voltage_v"] }],
-  9: ["servo", { current: ["current_a"], feedback: ["feedback"] }],
+  9: ["servo", { current: ["current_a"], feedback: ["feedback"], fin: ["fin_deg"] }],
   10: [
     "imu",
     {

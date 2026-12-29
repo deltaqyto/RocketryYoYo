@@ -167,6 +167,10 @@ namespace {
         }
 
         Phase solve() {
+            const calibration::ServoMap stored = calibration::get<calibration::ServoMap>();
+            result_.direction_deadband = stored.direction_deadband;
+            result_.fin_per_servo_deg = stored.fin_per_servo_deg;
+
             for (uint8_t point = 0; point < calibration::ServoMap::kPoints; point++) {
                 result_.angle_deg[point] = angleAt(point);
                 result_.midline[point] = (rising_[point] + falling_[point]) * 0.5f;
