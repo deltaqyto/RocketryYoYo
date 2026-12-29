@@ -4,7 +4,7 @@
  */
 
 /// Samples held per ring unless told otherwise
-export const DEFAULT_CAPACITY = 1 << 17;
+export const DEFAULT_CAPACITY = 300_000;
 
 /// Ring of timestamped rows in typed arrays. Times are in us and must not decrease
 export class RingSeries {
