@@ -185,7 +185,7 @@ CHARGE_NAMES: tuple[str, ...] = (
 
 # fsm.state response
 FSM_STATE_NAMES: dict[int, str] = {
-    0: "calibration",
+    0: "pad_calibration",
     1: "armed",
     2: "boost",
     3: "burnout",
@@ -196,7 +196,7 @@ FSM_STATE_NAMES: dict[int, str] = {
     8: "main_descent",
     9: "landed",
     10: "error",
-    11: "bench",
+    11: "diagnostics",
     12: "pyro_test",
 }
 

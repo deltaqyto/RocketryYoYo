@@ -1,13 +1,15 @@
 <script>
   import { api } from "../lib/api.js";
+  import { cap } from "../lib/format.js";
   import { link, events, stream, vehicle } from "../lib/stores.js";
 
-  function cap(s) {
-    return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-  }
-
-  // State ids in the firmware's enum order
-  const STATES = ["calibration", "armed", "boost", "burnout", "coast", "apogee", "drogue_descent", "main", "main_descent", "landed", "error", "bench", "pyro_test"];
+  // Ground states the firmware allows to force-jump into (fsm::isGroundJumpTarget)
+  const GROUND_STATES = [
+    { id: 0, name: "pad_calibration" },
+    { id: 9, name: "landed" },
+    { id: 10, name: "error" },
+    { id: 11, name: "diagnostics" },
+  ];
   // Subsystems whose status is not ok, paired with reason
   const faultySubsystems = $derived(
     Object.entries($vehicle.subsystems).filter(([, status]) => status !== "ok")
@@ -26,7 +28,8 @@
   }
 
   function jump() {
-    if (!window.confirm(`Force the flight computer into ${cap(STATES[target])}?`)) return;
+    const state = GROUND_STATES.find((s) => s.id === target);
+    if (!window.confirm(`Force the flight computer into ${cap(state.name)}?`)) return;
     control(() => api.fsmJump(target));
   }
 </script>
@@ -71,12 +74,12 @@
   <div class="panel">
     <h2>Flight controller</h2>
     <div class="row">
-      <button onclick={() => control(api.diagEnter)}>Enter bench</button>
+      <button onclick={() => control(api.diagEnter)}>Enter diagnostics</button>
       <label>
         State
         <select bind:value={target}>
-          {#each STATES as name, id}
-            <option value={id}>{cap(name)}</option>
+          {#each GROUND_STATES as state (state.id)}
+            <option value={state.id}>{cap(state.name)}</option>
           {/each}
         </select>
       </label>

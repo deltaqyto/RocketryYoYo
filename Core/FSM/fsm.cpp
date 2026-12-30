@@ -11,16 +11,15 @@
 #include "device_modes.h"
 #include "states/apogee.h"
 #include "states/armed.h"
-#include "states/bench.h"
 #include "states/boost.h"
 #include "states/burnout.h"
-#include "states/calibration.h"
-#include "states/coast.h"
+#include "states/diagnostics.h"
 #include "states/drogue_descent.h"
 #include "states/error.h"
 #include "states/landed.h"
 #include "states/main_deployment.h"
 #include "states/main_descent.h"
+#include "states/pad_calibration.h"
 #include "states/pyro_test.h"
 
 namespace {
@@ -39,7 +38,7 @@ namespace {
     static_assert(valid(StateId::FSM_START_STATE), "FSM_START_STATE must name a state");
 #endif
 
-    fsm::states::Calibration g_calibration;
+    fsm::states::PadCalibration g_pad_calibration;
     fsm::states::Armed g_armed;
     fsm::states::Boost g_boost;
     fsm::states::Burnout g_burnout;
@@ -50,7 +49,7 @@ namespace {
     fsm::states::MainDescent g_main_descent;
     fsm::states::Landed g_landed;
     fsm::states::Error g_error;
-    fsm::states::Bench g_bench;
+    fsm::states::Diagnostics g_diagnostics;
     fsm::states::PyroTest g_pyro_test;
 
     struct Slot {
@@ -61,7 +60,7 @@ namespace {
     };
 
     constexpr Slot kSlots[] = {
-        {StateId::kCalibration, "calibration", &g_calibration, Mode::kCalibration},
+        {StateId::kPadCalibration, "pad_calibration", &g_pad_calibration, Mode::kCalibration},
         {StateId::kArmed, "armed", &g_armed, Mode::kPad},
         {StateId::kBoost, "boost", &g_boost, Mode::kAscent},
         {StateId::kBurnout, "burnout", &g_burnout, Mode::kAscent},
@@ -72,7 +71,7 @@ namespace {
         {StateId::kMainDescent, "main_descent", &g_main_descent, Mode::kDescent},
         {StateId::kLanded, "landed", &g_landed, Mode::kLanded},
         {StateId::kError, "error", &g_error, Mode::kFault},
-        {StateId::kBench, "bench", &g_bench, Mode::kBench},
+        {StateId::kDiagnostics, "diagnostics", &g_diagnostics, Mode::kBench},
         {StateId::kPyroTest, "pyro_test", &g_pyro_test, Mode::kBench},
     };
 
@@ -165,8 +164,9 @@ bool fsm::force(StateId target) {
 
 bool fsm::isGroundState(StateId state) {
     switch (state) {
-        case StateId::kCalibration:
-        case StateId::kBench:
+        case StateId::kPadCalibration:
+        case StateId::kArmed:
+        case StateId::kDiagnostics:
         case StateId::kError:
         case StateId::kLanded:
         case StateId::kPyroTest:
@@ -181,8 +181,8 @@ bool fsm::isGroundState(StateId state) {
 bool fsm::isGroundJumpTarget(StateId state) {
     // No kpyrotest, that is handled seperately
     switch (state) {
-        case StateId::kCalibration:
-        case StateId::kBench:
+        case StateId::kPadCalibration:
+        case StateId::kDiagnostics:
         case StateId::kError:
         case StateId::kLanded:
             return true;

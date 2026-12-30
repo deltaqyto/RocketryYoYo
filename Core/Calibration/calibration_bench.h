@@ -6,16 +6,13 @@
 
 namespace calibration::bench {
 
-    /// Command: move the FSM into the bench state. False (refused) unless in kCalibration or kError
+    /// Command: move the FSM into the diagnostics state. False (refused) unless in kPadCalibration, kArmed or kError
     bool enter();
 
-    /// Release the pyros. Call on entry to the bench state
+    /// Disarm the pyros. Call on entry to the diagnostics state
     void attach();
 
-    /// Take the pyros back. Call on leaving the bench state
-    void detach();
-
-    /// Call once per loop in the bench state
+    /// Call once per loop in the diagnostics state
     void update();
 
 } // namespace calibration::bench

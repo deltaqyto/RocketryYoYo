@@ -6,7 +6,6 @@
   import { startStatusPolling } from "../lib/status.js";
   import TopBar from "../components/TopBar.svelte";
   import Sidebar from "../components/Sidebar.svelte";
-  import SubscribePanel from "../components/telemetry/SubscribePanel.svelte";
   import Dashboard from "../components/Dashboard.svelte";
   import Telemetry from "../components/Telemetry.svelte";
   import Calibration from "../components/Calibration.svelte";
@@ -44,11 +43,7 @@
     <TopBar active={page} onNavigate={(id) => (page = id)} />
   </div>
 
-  {#snippet telemetryControls()}
-    <SubscribePanel />
-  {/snippet}
-
-  <Sidebar controls={page === "telemetry" ? telemetryControls : undefined} />
+  <Sidebar />
 
   <main class="main">
     {#if page === "dashboard"}

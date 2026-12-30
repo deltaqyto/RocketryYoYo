@@ -55,7 +55,7 @@ namespace calibration::runner {
 
     Status status();
 
-    // Commands for a control link. Each returns null if taken, or why it was refused. All are refused outside the bench state
+    // Commands for a control link. Each returns null if taken, or why it was refused. All are refused outside the diagnostics state
 
     /// Results are saved when the procedure completes
     const char* start(ProcedureId id);

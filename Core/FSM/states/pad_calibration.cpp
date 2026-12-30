@@ -1,8 +1,8 @@
 /**
- * @file calibration.cpp
- * @brief Calibration state
+ * @file pad_calibration.cpp
+ * @brief Pad calibration state
  */
-#include "calibration.h"
+#include "pad_calibration.h"
 
 #include "calibration_runner.h"
 #include "calibration_set.h"
@@ -10,14 +10,14 @@
 #include "navigation.h"
 #include "voltage_sense.h"
 
-void fsm::states::Calibration::entry(const clock::Tick&) {
+void fsm::states::PadCalibration::entry(const clock::Tick&) {
     calibration::runner::queue(calibration::ProcedureId::kPad);
     fault_.reset();
     pad_failed_ = false;
     reset_ = false;
 }
 
-void fsm::states::Calibration::loop(const clock::Tick& tick) {
+void fsm::states::PadCalibration::loop(const clock::Tick& tick) {
     // Will have to wait, since drivers take time to enter kOk from startup
     fault_.update(!flight::requiredOk() || !batteryGood(), tick.now_ticks);
 
@@ -39,7 +39,7 @@ void fsm::states::Calibration::loop(const clock::Tick& tick) {
     }
 }
 
-std::optional<fsm::Exit> fsm::states::Calibration::next(const clock::Tick& tick) {
+std::optional<fsm::Exit> fsm::states::PadCalibration::next(const clock::Tick& tick) {
     if (!calibration::complete()) {
         return Exit{StateId::kError, kUncalibrated};
     }
@@ -77,11 +77,11 @@ std::optional<fsm::Exit> fsm::states::Calibration::next(const clock::Tick& tick)
     return std::nullopt;
 }
 
-bool fsm::states::Calibration::batteryGood() {
+bool fsm::states::PadCalibration::batteryGood() {
     return hardware::voltageSense().reading().average_voltage >= flight::kBatteryFloorV;
 }
 
-bool fsm::states::Calibration::startupFailed() {
+bool fsm::states::PadCalibration::startupFailed() {
     for (calibration::ProcedureId id : calibration::kStartupProcedures) {
         if (calibration::runner::outcome(id) == calibration::runner::Outcome::kFailed) {
             return true;

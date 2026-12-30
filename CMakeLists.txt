@@ -120,15 +120,15 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/FSM/fsm.cpp
     Core/FSM/states/apogee.cpp
     Core/FSM/states/armed.cpp
-    Core/FSM/states/bench.cpp
     Core/FSM/states/boost.cpp
     Core/FSM/states/burnout.cpp
-    Core/FSM/states/calibration.cpp
     Core/FSM/states/coast.cpp
+    Core/FSM/states/diagnostics.cpp
     Core/FSM/states/drogue_descent.cpp
     Core/FSM/states/landed.cpp
     Core/FSM/states/main_deployment.cpp
     Core/FSM/states/main_descent.cpp
+    Core/FSM/states/pad_calibration.cpp
     Core/FSM/states/pyro_test.cpp
     Core/Frames/frames.cpp
     Core/Frames/timebase.cpp

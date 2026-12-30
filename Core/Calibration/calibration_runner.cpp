@@ -18,7 +18,7 @@ namespace {
     using calibration::runner::Status;
 
     constexpr const char* kBusy = "a procedure is running or queued";
-    constexpr const char* kLocked = "only taken in the bench state";
+    constexpr const char* kLocked = "only taken in the diagnostics state";
     constexpr const char* kPerBoot = "measured on every power-up";
 
     constexpr uint8_t kQueueSize = 4;
@@ -212,7 +212,7 @@ namespace {
 
     /// Refusal shared by every command, or null
     const char* refuseCommand() {
-        if (fsm::active() != fsm::StateId::kBench) {
+        if (fsm::active() != fsm::StateId::kDiagnostics) {
             return kLocked;
         }
 
@@ -301,7 +301,7 @@ const char* calibration::runner::start(ProcedureId id) {
 }
 
 const char* calibration::runner::finish() {
-    if (fsm::active() != fsm::StateId::kBench) {
+    if (fsm::active() != fsm::StateId::kDiagnostics) {
         return kLocked;
     }
 
@@ -315,7 +315,7 @@ const char* calibration::runner::finish() {
 }
 
 const char* calibration::runner::abort() {
-    if (fsm::active() != fsm::StateId::kBench) {
+    if (fsm::active() != fsm::StateId::kDiagnostics) {
         return kLocked;
     }
 
