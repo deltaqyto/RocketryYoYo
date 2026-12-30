@@ -1,4 +1,29 @@
-/* Structural pieces: panels, rows, the tab navigation, tables. */
+/* shell grid, panels, rows, tab navigation, tables. */
+
+.shell {
+  display: grid;
+  grid-template:
+    "top top" auto
+    "sidebar main" 1fr
+    / 260px 1fr;
+  min-height: 100vh;
+}
+
+.top {
+  grid-area: top;
+}
+
+.sidebar {
+  grid-area: sidebar;
+  padding: 1rem;
+  border-right: 1px solid var(--border);
+}
+
+.main {
+  grid-area: main;
+  padding: 1rem 1.5rem;
+  min-width: 0; /* let grid children like uPlot shrink instead of forcing overflow */
+}
 
 .panel {
   background: var(--panel);
