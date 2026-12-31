@@ -21,12 +21,12 @@ TICKS_PER_US = 12  # clock::kTicksPerUs, Core/Drivers/clock.h:19
 
 # The flightlog::kCatalogueHash these tables were written against: the leading 32 bits of the
 # SHA-256 of log_records.h with LF line endings. Update it together with the tables
-CATALOGUE_HASH = 0x5786BA4B
+CATALOGUE_HASH = 0xF17EDED4
 
 # --- Streamable sources (protocol-draft.md section 9.1 stream.subscribe) ---
 
 # flightlog::Record ids that stream.subscribe accepts
-STREAMABLE_SOURCES = frozenset({4, 5, 6, 7, 8, 9, 10, 15})
+STREAMABLE_SOURCES = frozenset({4, 5, 6, 7, 8, 9, 10, 15, 16})
 
 
 # --- Static unit scales (layer 1), mirrored from the driver headers ---
@@ -108,6 +108,7 @@ RECORDS: dict[int, RecordSpec] = {
     13: RecordSpec(13, "CalibrationChunk", "<HBBHH48s", False),
     14: RecordSpec(14, "CalibrationRun", "<6fB", False),
     15: RecordSpec(15, "TimeFit", "<BBff", True),
+    16: RecordSpec(16, "FinCommand", "<If", True),
 }
 
 
@@ -209,6 +210,12 @@ def _decode_time_fit(unpacked: tuple) -> dict[str, Any]:
     return {"valid": bool(valid), "edges": edges, "rate_ppm": rate_ppm, "residual_ns": residual_ns}
 
 
+def _decode_fin_command(unpacked: tuple) -> dict[str, Any]:
+    _id, angle_deg = unpacked
+    # The roll program interface speaks fin degrees already, so no servo-map correction applies
+    return {"angle_deg": angle_deg}
+
+
 _DECODERS: dict[int, Callable[[tuple], dict[str, Any]]] = {
     4: _decode_mag,
     5: _decode_baro,
@@ -218,6 +225,7 @@ _DECODERS: dict[int, Callable[[tuple], dict[str, Any]]] = {
     9: _decode_servo,
     10: _decode_imu_increment,
     15: _decode_time_fit,
+    16: _decode_fin_command,
 }
 
 

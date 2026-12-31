@@ -23,6 +23,7 @@ const COLUMNS = {
     },
   ],
   15: ["time_fit", { rate: ["rate_ppm"], residual: ["residual_ns"] }],
+  16: ["fin_command", { angle: ["angle_deg"] }],
 };
 
 // Backend-derived tables are keyed derived_<type>_<window>s
@@ -41,6 +42,7 @@ const FIELD_UNITS = [
   [/^current_a$/, "A"],
   [/^feedback$/, "fraction of full scale"],
   [/^fin_deg$/, "deg"],
+  [/^angle_deg$/, "deg"],
 ];
 
 function sourceName(type) {

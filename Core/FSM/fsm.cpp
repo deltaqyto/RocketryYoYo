@@ -13,6 +13,7 @@
 #include "states/armed.h"
 #include "states/boost.h"
 #include "states/burnout.h"
+#include "states/coast.h"
 #include "states/diagnostics.h"
 #include "states/drogue_descent.h"
 #include "states/error.h"

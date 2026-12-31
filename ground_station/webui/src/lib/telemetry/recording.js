@@ -41,6 +41,9 @@ const FIELDS = {
     rate: (r) => r.rate_ppm,
     residual: (r) => r.residual_ns,
   },
+  16: {
+    angle: (r) => r.angle_deg,
+  },
 };
 
 /// Key under which a derived series lives in the series Map

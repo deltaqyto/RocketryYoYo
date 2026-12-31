@@ -9,6 +9,7 @@
 #include "calibration_procedure_constants.h"
 #include "calibration_set.h"
 #include "feed.h"
+#include "fin_control.h"
 #include "hardware.h"
 #include "procedures.h"
 #include "servo.h"
@@ -39,16 +40,14 @@ namespace {
         }
 
         void begin(const clock::Tick& tick) override {
-            Servo& servo = hardware::servo();
-
-            samples_.emplace(servo.samples());
+            samples_.emplace(fincontrol::samples());
             step_ = 0;
             solved_ = false;
             failure_ = nullptr;
             over_current_ = false;
 
-            servo.setPosition(angleAt(0));
-            servo.setEnable(true);
+            fincontrol::setServoDeg(angleAt(0));
+            fincontrol::setEnabled(true);
 
             startStep(tick.now_ticks, kFirstSettleTicks);
         }
@@ -88,18 +87,18 @@ namespace {
             step_++;
 
             if (step_ == kSteps) {
-                hardware::servo().setEnable(false);
+                fincontrol::setEnabled(false);
                 return solve();
             }
 
-            hardware::servo().setPosition(angleAt(pointOf(step_)));
+            fincontrol::setServoDeg(angleAt(pointOf(step_)));
             startStep(tick.now_ticks, kSettleTicks);
 
             return Phase::kRunning;
         }
 
         void abort() override {
-            hardware::servo().setEnable(false);
+            fincontrol::setEnabled(false);
         }
 
         void commit() override {
@@ -161,7 +160,7 @@ namespace {
         }
 
         Phase stopWith(const char* reason) {
-            hardware::servo().setEnable(false);
+            fincontrol::setEnabled(false);
             failure_ = reason;
             return Phase::kFailed;
         }
@@ -170,6 +169,7 @@ namespace {
             const calibration::ServoMap stored = calibration::get<calibration::ServoMap>();
             result_.direction_deadband = stored.direction_deadband;
             result_.fin_per_servo_deg = stored.fin_per_servo_deg;
+            result_.fin_offset_deg = stored.fin_offset_deg;
 
             for (uint8_t point = 0; point < calibration::ServoMap::kPoints; point++) {
                 result_.angle_deg[point] = angleAt(point);

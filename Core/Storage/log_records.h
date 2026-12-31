@@ -30,6 +30,7 @@ namespace flightlog {
         kCalibrationChunk = 13,
         kCalibrationRun = 14,
         kTimeFit = 15,
+        kFinCommand = 16,
     };
 
 
@@ -194,6 +195,14 @@ namespace flightlog {
         float residual_ns; ///< RMS of the edges about the line
     };
 
+    /// Fin angle commanded by the roll program
+    struct FinCommand {
+        static constexpr Record kType = Record::kFinCommand;
+
+        uint32_t id; ///< Command id
+        float angle_deg;
+    };
+
 #pragma pack(pop)
 
     /// Bytes a packet of that type occupies. 0 if not registered
@@ -229,6 +238,8 @@ namespace flightlog {
                 return sizeof(CalibrationRun);
             case Record::kTimeFit:
                 return sizeof(TimeFit);
+            case Record::kFinCommand:
+                return sizeof(FinCommand);
         }
 
         return 0;

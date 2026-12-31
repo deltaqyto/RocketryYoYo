@@ -70,6 +70,7 @@ SENSORS: dict[int, Sensor] = {
     9: Sensor("servo", ("motor_current_counts", "feedback_counts"), (("current_a", 0), ("feedback", 0)), ("current_a",)),
     IMU_INCREMENT: Sensor("imu", _IMU_RAW, _IMU_SI, ("accel_mps2", "gyro_rps")),
     15: Sensor("time_fit", ("valid", "edges", "rate_ppm", "residual_ns"), (("valid", 0), ("edges", 0), ("rate_ppm", 0), ("residual_ns", 0))),
+    16: Sensor("fin_command", ("angle_deg",), (("angle_deg", 0),)),
 }
 
 

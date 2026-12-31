@@ -118,6 +118,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/FSM/detectors/step_detector.cpp
     Core/FSM/flight.cpp
     Core/FSM/fsm.cpp
+    Core/FSM/roll_program.cpp
     Core/FSM/states/apogee.cpp
     Core/FSM/states/armed.cpp
     Core/FSM/states/boost.cpp

@@ -8,6 +8,7 @@ export const SOURCES = [
   { type: 8, name: "Battery" },
   { type: 9, name: "Servo" },
   { type: 15, name: "Time fit" },
+  { type: 16, name: "Fin command" },
 ];
 
 /// Record types that per-board calibration applies to

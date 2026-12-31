@@ -29,10 +29,11 @@ export const PLOTS = [
   { id: "pps", type: 7, title: "PPS accuracy", unit: "ns", channels: single("accuracy", "acc", { field: "accuracy_ns" }) },
   { id: "battery", type: 8, title: "Battery voltage", unit: "V", channels:
     [{ column: "voltage", label: "sample", color: Z, avg: { field: "voltage_v" } },
-        { column: "average", label: "average", color: Y, avg: { field: "average_voltage_v" } },],},
+     { column: "average", label: "average", color: Y, avg: { field: "average_voltage_v" } },],},
   { id: "current", type: 9, title: "Servo current", unit: "A", channels: single("current", "I", { field: "current_a" }) },
   { id: "feedback", type: 9, title: "Servo feedback", unit: "fraction of full scale", channels: single("feedback", "fb", { field: "feedback" }) },
   { id: "fin_angle", type: 9, title: "Fin angle", unit: "deg", channels: single("fin", "angle", { field: "fin_deg" }) },
+  { id: "fin_command_angle", type: 16, title: "Fin command angle", unit: "deg", channels: single("angle", "cmd", { field: "angle_deg" }) },
   { id: "fit_rate", type: 15, title: "Time fit rate", unit: "ppm", channels: single("rate", "rate", { field: "rate_ppm" }) },
   { id: "fit_residual", type: 15, title: "Time fit residual", unit: "ns RMS", channels: single("residual", "res", { field: "residual_ns" }) },
 ];

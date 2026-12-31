@@ -6,7 +6,7 @@
 
 #include <string.h>
 
-#include "fin_angle.h"
+#include "fin_control.h"
 #include "hardware.h"
 #include "imu.h"
 #include "magnetometer.h"
@@ -141,7 +141,7 @@ bool calibration::complete() {
 }
 
 void calibration::apply() {
-    finangle::setMap(g_servo_map);
+    fincontrol::setMap(g_servo_map);
 
     if (complete()) {
         hardware::imu().setCorrection(g_accel, g_gyro_thermal, g_gyro_scale, g_imu_alignment);
@@ -150,7 +150,7 @@ void calibration::apply() {
     }
 
     if (sourceOf(config::RecordId::kServoCurrentZero) == config::Source::kMeasured) {
-        hardware::servo().setCurrentZero(g_servo_current_zero.zero_a);
+        fincontrol::applyCurrentZero(g_servo_current_zero.zero_a);
     }
 }
 

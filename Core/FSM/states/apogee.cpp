@@ -4,14 +4,18 @@
  */
 #include "apogee.h"
 
+#include "fin_control.h"
 #include "flight.h"
-#include "hardware.h"
 #include "log_offload.h"
 #include "pyro_control.h"
-#include "servo.h"
+#include "roll_program.h"
 
 void fsm::states::Apogee::entry(const clock::Tick& tick) {
-    hardware::servo().setEnable(false);
+    // The roll program runs to the end of coast, so it stops as Apogee is entered
+    rollprogram::stop(tick);
+
+    // The fin reaches neutral before the output is cut, so it does not coast from wherever it was
+    fincontrol::setNeutralThenDisable(tick);
 
     pyro_control::fire(tick, pyro_control::Charge::kDrogue);
 

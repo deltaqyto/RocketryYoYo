@@ -74,7 +74,7 @@ namespace calibration {
         float offset_v = 0.0f;
     };
 
-    /// Potentiometer fraction vs servo angle in degrees, bidirectional. Includes constants to convert into fin angle
+    /// Potentiometer fraction vs servo angle in degrees, bidirectional. Includes the gain and offset converting servo degrees into fin degrees
     struct ServoMap {
         static constexpr config::RecordId kId = config::RecordId::kServoMap;
         static constexpr uint8_t kVersion = 2;
@@ -97,6 +97,9 @@ namespace calibration {
         // TODO: Tune this value
         /// Fin degrees per servo degree through the linkage and gearing
         float fin_per_servo_deg = 1.0f;
+
+        /// Fin degrees at zero servo degrees
+        float fin_offset_deg = 0.0f;
     };
 
     /// Rotation carrying the IMU's corrected axes onto its nominal mounting. Applied to the accelerometer and gyroscope alike

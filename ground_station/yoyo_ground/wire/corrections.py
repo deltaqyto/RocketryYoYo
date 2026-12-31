@@ -8,7 +8,7 @@ drivers use (the same form the estimator sees via calibration::correct()):
 - field   = align * (scale * (raw - bias))            Magnetometer::reading, magnetometer.cpp:257
 - battery = gain * pin_volts + offset_v               VoltageSense::correct, voltage_sense.cpp:154
 - servo current minus the no-current zero, clamped - Servo::reading, servo.cpp:218
-- servo fin angle from the feedback fraction, with direction hysteresis - FinAngle and calibration::servoAngle, Core/Sensing/fin_angle.cpp
+- servo fin angle from the feedback fraction, with direction hysteresis - fincontrol and calibration::servoAngle, Core/Actuation/fin_control.cpp
 
 Records are config records (config::RecordId, Core/Storage/config_types.h),
 fetched through config.get and cached by (record id, version) with a CRC
@@ -112,6 +112,7 @@ class ServoMap:
     half_width: tuple
     direction_deadband: float
     fin_per_servo_deg: float  # fin degrees per servo degree through the linkage
+    fin_offset_deg: float  # fin degrees at zero servo degrees
 
 
 _SERVO_POSITION_AT_MIN_PULSE = 180.0  # servo::kPositionAtMinPulse
@@ -122,6 +123,7 @@ UNITY_SERVO_MAP = ServoMap(
     (0.0,) * _SERVO_MAP_POINTS,
     0.02,  # calibration::ServoMap::direction_deadband default
     1.0,  # calibration::ServoMap::fin_per_servo_deg default
+    0.0,  # calibration::ServoMap::fin_offset_deg default
 )
 
 
@@ -151,9 +153,16 @@ def _parse_battery(data: bytes) -> BatteryCalibration:
 
 
 def _parse_servo_map(data: bytes) -> ServoMap:
-    values = struct.unpack_from(f"<{3 * _SERVO_MAP_POINTS + 2}f", data, 0)
+    values = struct.unpack_from(f"<{3 * _SERVO_MAP_POINTS + 3}f", data, 0)
     points = _SERVO_MAP_POINTS
-    return ServoMap(values[:points], values[points : 2 * points], values[2 * points : 3 * points], values[-2], values[-1])
+    return ServoMap(
+        values[:points],
+        values[points : 2 * points],
+        values[2 * points : 3 * points],
+        values[-3],
+        values[-2],
+        values[-1],
+    )
 
 
 def _parse_matrix(data: bytes) -> tuple:
@@ -177,7 +186,7 @@ RECORD_SPECS: dict[int, RecordSpec] = {
     RECORD_BATTERY: RecordSpec("Battery", 1, 8, _parse_battery),
     RECORD_IMU_ALIGNMENT: RecordSpec("ImuAlignment", 1, 36, _parse_matrix),
     RECORD_FIELD_ALIGNMENT: RecordSpec("FieldAlignment", 1, 36, _parse_matrix),
-    RECORD_SERVO_MAP: RecordSpec("ServoMap", 2, 4 * (3 * _SERVO_MAP_POINTS + 2), _parse_servo_map),
+    RECORD_SERVO_MAP: RecordSpec("ServoMap", 2, 4 * (3 * _SERVO_MAP_POINTS + 3), _parse_servo_map),
     RECORD_SERVO_CURRENT_ZERO: RecordSpec("ServoCurrentZero", 1, 4, lambda d: struct.unpack_from("<f", d, 0)[0]),
     RECORD_SERVO_DEFAULT: RecordSpec("ServoDefault", 1, 4, lambda d: struct.unpack_from("<f", d, 0)[0]),
 }
@@ -345,7 +354,8 @@ class FinAngle:
         elif movement <= -deadband:
             self.rising = False
             self.anchor = fraction
-        return servo_angle(self.servo_map, fraction, self.rising) * self.servo_map.fin_per_servo_deg
+        angle = servo_angle(self.servo_map, fraction, self.rising) * self.servo_map.fin_per_servo_deg
+        return angle + self.servo_map.fin_offset_deg
 
 
 # --- Applying corrections to decoded records ---

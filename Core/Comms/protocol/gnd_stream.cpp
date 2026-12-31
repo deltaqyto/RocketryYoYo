@@ -14,6 +14,7 @@
 #include "hardware.h"
 #include "log_packers.h"
 #include "magnetometer.h"
+#include "roll_program.h"
 #include "sensing.h"
 #include "servo.h"
 #include "voltage_sense.h"
@@ -37,6 +38,7 @@ namespace {
         flightlog::Record::kServoSample,
         flightlog::Record::kImuIncrement,
         flightlog::Record::kTimeFit,
+        flightlog::Record::kFinCommand,
     };
 
     constexpr uint32_t kStreamableBits = (1u << 4)   // MagSample
@@ -46,7 +48,8 @@ namespace {
                                          | (1u << 8) // BatterySample
                                          | (1u << 9) // ServoSample
                                          | (1u << 10) // ImuIncrement
-                                         | (1u << 15); // TimeFit
+                                         | (1u << 15) // TimeFit
+                                         | (1u << 16); // FinCommand
 
     /// Frames packed per pump() call, so a pass stays bounded
     constexpr uint8_t kMaxFramesPerPass = 4;
@@ -60,6 +63,7 @@ namespace {
     std::optional<Cursor<Servo::SampleFeed>> g_servo;
     std::optional<Cursor<sensing::ImuIncrementFeed>> g_imu_increments;
     std::optional<Cursor<sensing::TimeFitFeed>> g_time_fit;
+    std::optional<Cursor<rollprogram::CommandFeed>> g_fin_commands;
 
     /// Number of sources in the active subscription
     uint8_t g_subscribed = 0;
@@ -119,6 +123,8 @@ namespace {
                 return append(g_imu_increments, record, length);
             case flightlog::Record::kTimeFit:
                 return append(g_time_fit, record, length);
+            case flightlog::Record::kFinCommand:
+                return append(g_fin_commands, record, length);
             default:
                 return false;
         }
@@ -138,6 +144,7 @@ namespace gnd {
             g_servo.reset();
             g_imu_increments.reset();
             g_time_fit.reset();
+            g_fin_commands.reset();
             g_subscribed = 0;
         }
 
@@ -196,6 +203,11 @@ namespace gnd {
 
             if (mask & (1u << 15)) {
                 g_time_fit.emplace(sensing::timeFit());
+                g_subscribed++;
+            }
+
+            if (mask & (1u << 16)) {
+                g_fin_commands.emplace(rollprogram::commands());
                 g_subscribed++;
             }
 
