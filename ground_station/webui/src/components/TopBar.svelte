@@ -1,6 +1,7 @@
 <script>
   import { onMount } from "svelte";
   import { api } from "../lib/api.js";
+  import { cap } from "../lib/format.js";
   import { events, link } from "../lib/stores.js";
 
   let { active, onNavigate } = $props();
@@ -23,10 +24,6 @@
   let busy = $state(false);
   let error = $state("");
   let consoles = $state.raw([]);
-
-  function cap(s) {
-    return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-  }
 
   async function listBoards() {
     try {

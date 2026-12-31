@@ -1,7 +1,8 @@
 <script>
   import { onMount, onDestroy } from "svelte";
   import { api } from "../lib/api.js";
-  import { calibProgress, link, events, latestSeq } from "../lib/stores.js";
+  import { cap } from "../lib/format.js";
+  import { calibProgress, link, events, latestSeq, findCompletion } from "../lib/stores.js";
 
   // Procedure id -> name table. The backend only returns bare u8 ids; these ids follow the
   // firmware enum ProcedureId in Core/Calibration/procedure.h (declaration order 0..8).
@@ -27,7 +28,7 @@
     const p = PROCEDURES.find((p) => p.id === id);
     const name = p ? p.name : `procedure ${id}`;
     // Display label only - the table above keeps the firmware enum spelling
-    return name.charAt(0).toUpperCase() + name.slice(1);
+    return cap(name);
   }
 
   let procedures = $state.raw(null); // array of u8 ids from GET /api/calib/procedures
@@ -171,9 +172,7 @@
 
   async function checkCompletion(list) {
     if (!pendingCommand) return;
-    const completion = list.find(
-      (e) => e.seq > seqAtRequest && e.kind === "event" && e.code === 5 && e.completed_command === pendingCommand
-    );
+    const completion = findCompletion(list, seqAtRequest, pendingCommand);
     if (!completion) return;
     const name = pendingCommand;
     pendingCommand = null;
@@ -226,8 +225,8 @@
     {#if progress}
       <h2>Runner</h2>
       <div class="row">
-        <span class="badge" class:ok={running} class:bad={!running && progress.runner_state_name === "failed"}>
-          {progress.runner_state_name.charAt(0).toUpperCase() + progress.runner_state_name.slice(1)}
+        <span class="badge {running ? 'ok' : progress.runner_state_name === 'failed' ? 'bad' : ''}">
+          {cap(progress.runner_state_name)}
         </span>
         <span>
           Progress {progress.progress} / {progress.goal}

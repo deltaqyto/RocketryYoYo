@@ -96,7 +96,7 @@
   {:else}
     <div class="row">
       <strong>State:</strong>
-      <span class="badge" class:bad={!inTestState} class:ok={inTestState}>
+      <span class="badge {inTestState ? 'ok' : 'bad'}">
         {inTestState ? "Pyro Test" : "Normal"}
       </span>
       {#if !inTestState}

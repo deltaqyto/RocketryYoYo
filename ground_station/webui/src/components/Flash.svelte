@@ -1,6 +1,7 @@
 <script>
   import { onMount, onDestroy } from "svelte";
   import { api } from "../lib/api.js";
+  import { cap } from "../lib/format.js";
 
   let boards = $state.raw({ consoles: [], dfu: [], dfu_util: true, busy: false });
   let selected = $state("");
@@ -10,11 +11,6 @@
   let timer = null;
   let error = $state("");
   let loading = $state(false);
-
-  // Capitalize a protocol-supplied word for display
-  function cap(s) {
-    return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-  }
 
   const targets = $derived([
     ...boards.consoles.map((c) => ({
@@ -183,10 +179,10 @@
 {#if job}
   <div class="panel">
     <div class="row">
-      <span class="badge" class:warn={job.running} class:ok={!job.running && job.ok} class:bad={!job.running && !job.ok}>
+      <span class="badge {job.running ? 'warn' : ''} {!job.running && job.ok ? 'ok' : ''} {!job.running && !job.ok ? 'bad' : ''}">
         {job.running ? cap(job.stage) : job.ok ? "Done" : "Failed"}
       </span>
-      <span class:error={!job.running && !job.ok}>{job.message}</span>
+      <span class={!job.running && !job.ok ? 'error' : ''}>{job.message}</span>
     </div>
     <pre class="mono log">{job.log.join("\n")}</pre>
   </div>

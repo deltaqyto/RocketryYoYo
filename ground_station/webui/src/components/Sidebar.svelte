@@ -1,14 +1,11 @@
 <script>
+  import { cap } from "../lib/format.js";
   import { link, vehicle } from "../lib/stores.js";
 
   let { controls } = $props();
 
   const connected = $derived($link.state === "connected");
   const noPeer = $derived($vehicle.error.startsWith("no_peer"));
-
-  function cap(s) {
-    return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-  }
 </script>
 
 <aside class="sidebar">
