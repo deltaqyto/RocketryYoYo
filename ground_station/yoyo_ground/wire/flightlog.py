@@ -8,7 +8,7 @@ import zlib
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from . import catalogue, corrections
+from . import catalogue, corrections, derived
 from .protocol import CHARGE_NAMES, DEVICE_STATUS_NAMES, ENTRY_CAUSE_NAMES, FSM_STATE_NAMES
 
 PAGE_BYTES = 256
@@ -234,6 +234,7 @@ def _build(run: Run, records: list[tuple[int, int, bytes]]) -> Run:
 
     servo_map = cache.get(corrections.RECORD_SERVO_MAP)
     fin_angle = corrections.FinAngle(servo_map) if servo_map is not None else None
+    filters = derived.DerivedFilters()
 
     for record_type, ticks, payload in records:
         sensor = SENSORS.get(record_type)
@@ -250,18 +251,28 @@ def _build(run: Run, records: list[tuple[int, int, bytes]]) -> Run:
                     columns.append("fin_deg")
                 table = run.tables[sensor.name] = Table(columns, [])
             values = [*raw, *_flatten(si, sensor.si)]
+            source_type = IMU_INCREMENT if record_type == IMU_SAMPLE else record_type
+            # A decoded-shaped record for the derived filters below, corrected in place when the calibration is complete
+            record = {**si, "type": source_type, "t_us": ticks / catalogue.TICKS_PER_US}
             needed = _needs(record_type)
             if needed:
                 if cache.complete(needed):
-                    record = {**si, "type": IMU_INCREMENT if record_type == IMU_SAMPLE else record_type}
                     corrections.apply([record], cache)
                     values.extend(_flatten(record, corrected_spec))
                 else:
                     values.extend([None] * len(_column_names(corrected_spec)))
             if servo:
-                # Computed fin angle
-                values.append(fin_angle.update(si["feedback"]) if fin_angle is not None else None)
+                fin_deg = fin_angle.update(si["feedback"]) if fin_angle is not None else None
+                record["fin_deg"] = fin_deg
+                values.append(fin_deg)
             table.rows.append((ticks, *values))
+            # ImuSample rows join the type-10 tables because they carry the same channels as an increment
+            for window, field_averages in filters.feed(record).items():
+                name = f"derived_{source_type}_{window}s"
+                derived_table = run.tables.get(name)
+                if derived_table is None:
+                    derived_table = run.tables[name] = Table(list(field_averages), [])
+                derived_table.rows.append((ticks, *(field_averages[col] for col in derived_table.columns)))
         else:
             event = _event(record_type, payload)
             if event is not None:

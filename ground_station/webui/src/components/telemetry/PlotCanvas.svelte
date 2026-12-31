@@ -10,6 +10,7 @@
   let {
     series = null, // RingSeries, or null before its first sample
     channels = [], // [{column, label, color}]
+    overlays = [], // [{series, channels}], each drawn dashed alongside the raw ones
     startUs = 0,
     endUs = 0,
     epochMs = null, // wall clock at time zero, if known
@@ -21,6 +22,7 @@
 
   let container;
   let chart = null;
+  let builtKey = ""; // signature the current chart was created with
   let request = 0;
   let observer = null;
   let latest = []; // newest x and channel values in range
@@ -32,6 +34,12 @@
 
   function toUs(x) {
     return x * 1e6;
+  }
+
+  // Three decimals, kept visible: toFixed does not drop the trailing zeros the way a plain number-to-string would
+  function formatValue(v) {
+    if (!Number.isFinite(v)) return "-";
+    return v.toFixed(3);
   }
 
   // Enough decimals to tell apart values `step` apart
@@ -52,13 +60,28 @@
 
   // Rows in range as uPlot columns. null breaks a line, undefined is skipped over
   function collect() {
-    const data = [[], ...channels.map(() => [])];
-    latest = [toX(endUs), ...channels.map(() => NaN)];
+    // Column layout is [x, raw channels, overlay channels flattened in overlay order]
+    const rings = overlays.map((overlay) => ({
+      series: overlay.series,
+      channels: overlay.channels,
+      // A column missing from the ring resolves to -1 and stays empty
+      columns: overlay.channels.map((channel) => (overlay.series ? overlay.series.column(channel.column) : -1)),
+      hit: 0,
+    }));
+    const data = [[], ...channels.map(() => []), ...overlays.flatMap((overlay) => overlay.channels.map(() => []))];
+    latest = [toX(endUs), ...channels.map(() => NaN), ...overlays.flatMap((overlay) => overlay.channels.map(() => NaN))];
     if (!series) return data;
     // One row beyond each edge, so traces run off the plot
     const from = Math.max(0, series.lowerBound(startUs) - 1);
     const to = Math.min(series.length, series.lowerBound(endUs) + 1);
     const columns = channels.map((channel) => series.column(channel.column));
+    // Data column of each ring's first channel
+    const offsets = [];
+    let offset = channels.length;
+    for (const ring of rings) {
+      offsets.push(offset);
+      offset += ring.columns.length;
+    }
     const gap = series.gapThresholdUs(from, to);
     let previous = null;
     for (let i = from; i < to; i++) {
@@ -77,13 +100,40 @@
         data[c + 1].push(finite ? v : undefined);
         if (finite && t <= endUs) latest[c + 1] = v;
       });
+      // Each ring keeps its own cursor so it picks up the newest sample at or before t
+      rings.forEach((ring, k) => {
+        ring.channels.forEach((channel, c) => {
+          let v;
+          const column = ring.columns[c];
+          if (column >= 0) {
+            while (ring.hit < ring.series.length && ring.series.time(ring.hit) <= t) ring.hit += 1;
+            if (ring.hit > 0) v = ring.series.value(column, ring.hit - 1);
+          }
+          const scaled = Number.isFinite(v) ? v * (channel.scale ?? 1) : undefined;
+          const at = offsets[k] + 1 + c;
+          data[at].push(scaled);
+          if (scaled !== undefined && t <= endUs) latest[at] = scaled;
+        });
+      });
     }
     return data;
+  }
+
+  // Series labels and counts are fixed at creation, so any change in either means a fresh chart
+  function legendKey() {
+    return JSON.stringify({ raw: channels.map((channel) => channel.label), avg: overlays.flatMap((overlay) => overlay.channels.map((channel) => channel.label)) });
+  }
+
+  function create() {
+    if (chart) chart.destroy();
+    builtKey = legendKey();
+    chart = new uPlot(options(), [[], ...channels.map(() => []), ...overlays.flatMap((overlay) => overlay.channels.map(() => []))], container);
   }
 
   function update() {
     if (!chart) return;
     const data = collect();
+    if (legendKey() !== builtKey) create();
     chart.batch(() => {
       chart.setData(data, false);
       if (endUs > startUs) {
@@ -111,6 +161,7 @@
   $effect(() => {
     series;
     channels;
+    overlays;
     startUs;
     endUs;
     epochMs;
@@ -161,10 +212,15 @@
           label: channel.label,
           stroke: css(channel.color),
           width: 1,
-          value: (_chart, v, _series, i) => {
-            const shown = i === null ? latest[c + 1] : v;
-            return Number.isFinite(shown) ? `${Number(shown.toPrecision(6))}` : "-";
-          },
+          value: (_chart, v, _series, i) => formatValue(i === null ? latest[c + 1] : v),
+        })),
+        ...overlays.flatMap((overlay) => overlay.channels).map((channel, c) => ({
+          label: channel.label,
+          stroke: css(channel.color),
+          width: 1,
+          // Dashed so computed averages read apart from board data
+          dash: [5, 3],
+          value: (_chart, v, _series, i) => formatValue(i === null ? latest[channels.length + 1 + c] : v),
         })),
       ],
       cursor: {
@@ -178,7 +234,7 @@
   }
 
   onMount(() => {
-    chart = new uPlot(options(), [[], ...channels.map(() => [])], container);
+    create();
     observer = new ResizeObserver(() => {
       if (container.clientWidth) {
         chart.setSize({ width: container.clientWidth, height: HEIGHT });

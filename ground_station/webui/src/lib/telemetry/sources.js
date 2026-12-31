@@ -1,8 +1,3 @@
-/**
- * @file sources.js
- * @brief What the board can stream
- */
-
 /// Streamable record types
 export const SOURCES = [
   { type: 10, name: "IMU" },
