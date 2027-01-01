@@ -150,6 +150,9 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Storage/log_store.cpp
     Core/Storage/logging.cpp
     Core/Storage/sd_disk.cpp
+
+    science/coning_detector/coning_detector.cpp
+    science/roll_program/roll_program.cpp
 )
 
 # An experiment's source is used to replace app.cpp
@@ -205,6 +208,8 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Sensing
     Core/Site
     Core/Storage
+    science/coning_detector
+    science/roll_program
 )
 
 # Add project symbols (macros)
