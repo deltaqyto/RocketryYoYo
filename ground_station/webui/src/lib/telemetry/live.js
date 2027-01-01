@@ -1,7 +1,3 @@
-/**
- * @file live.js
- * @brief Live telemetry feed, its stats and the stream subscription
- */
 import { api } from "../api.js";
 import { link, stream } from "../stores.js";
 import { Recording } from "./recording.js";
@@ -118,6 +114,11 @@ export function ingest(message) {
     drain();
   } else {
     scheduleDrain();
+  }
+
+  // Derived entries are already averages, so they feed the rings directly
+  if (message.derived) {
+    for (const entry of message.derived) recording.addDerived(entry);
   }
 }
 

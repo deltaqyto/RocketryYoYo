@@ -1,139 +1,109 @@
 <script>
-  import { onMount, onDestroy } from "svelte";
   import { api } from "../lib/api.js";
-  import { link, events, stream } from "../lib/stores.js";
+  import { cap } from "../lib/format.js";
+  import { link, events, stream, vehicle } from "../lib/stores.js";
 
-  let { ontelemetry } = $props();
+  // Ground states the firmware allows to force-jump into (fsm::isGroundJumpTarget)
+  const GROUND_STATES = [
+    { id: 0, name: "pad_calibration" },
+    { id: 9, name: "landed" },
+    { id: 10, name: "error" },
+    { id: 11, name: "diagnostics" },
+  ];
+  // Subsystems whose status is not ok, paired with reason
+  const faultySubsystems = $derived(
+    Object.entries($vehicle.subsystems).filter(([, status]) => status !== "ok")
+  );
 
-  let status = $state.raw(null);
-  let fsm = $state.raw(null);
-  let error = $state("");
-  let timer = null;
-
-  // Capitalize a protocol-supplied word for display
-  function cap(s) {
-    return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-  }
-
-  async function refresh() {
-    if ($link.state !== "connected") return;
-    try {
-      const [s, f] = await Promise.all([api.status(), api.fsmState()]);
-      status = s;
-      fsm = f;
-      error = "";
-    } catch (e) {
-      error = e.message;
-    }
-  }
-
-  onMount(() => {
-    refresh();
-    refreshGround();
-    timer = setInterval(async () => {
-      await refresh();
-      await refreshGround();
-    }, 2000);
-  });
-  onDestroy(() => clearInterval(timer));
-
-  // State ids in the firmware's enum order
-  const STATES = ["calibration", "armed", "boost", "burnout", "coast", "apogee", "drogue_descent", "main", "main_descent", "landed", "error", "bench", "pyro_test"];
   let target = $state(0);
-  let ground = $state.raw(null); // only a ground board answers
+  let controlError = $state("");
 
   async function control(fn) {
     try {
       await fn();
-      await refresh();
+      controlError = "";
     } catch (e) {
-      error = e.message;
+      controlError = e.message;
     }
   }
 
   function jump() {
-    if (!window.confirm(`Force the flight computer into ${cap(STATES[target])}? Outside the ground states it stops answering.`)) return;
+    const state = GROUND_STATES.find((s) => s.id === target);
+    if (!window.confirm(`Force the flight computer into ${cap(state.name)}?`)) return;
     control(() => api.fsmJump(target));
-  }
-
-  async function refreshGround() {
-    if ($link.state !== "connected") return;
-    try {
-      ground = await api.groundStatus();
-    } catch {
-      ground = null;
-    }
   }
 </script>
 
 <div class="panel">
-  <h2>Flight controller</h2>
+  <h2>Faults</h2>
   {#if $link.state !== "connected"}
-    <p class="muted">Connect the link to see statuses.</p>
-  {:else if error.startsWith("no_peer")}
-    <p class="muted">No flight board is paired with the ground board.</p>
-  {:else if error}
-    <p class="error">{error}</p>
-  {:else if !status}
+    <p class="muted">Pair with a flight unit to load faults.</p>
+  {:else if $vehicle.error.startsWith("no_peer")}
+    <p class="muted">No flight unit is paired yet</p>
+  {:else if $vehicle.error}
+    <p class="error">{$vehicle.error}</p>
+  {:else if !$vehicle.fsm}
     <p class="muted">Loading...</p>
-  {:else}
-    <div class="row">
-      <strong>FSM:</strong>
-      {#if fsm}
-        <span class="badge ok">{fsm.name ? cap(fsm.name) : "?"}</span>
-        <span class="muted mono">State ID {fsm.state_id}</span>
-      {:else}
-        <span class="badge">?</span>
-      {/if}
-    </div>
-    {#if status.subsystems}
-      <div class="row">
-        <strong>Subsystems:</strong>
-        {#each Object.entries(status.subsystems) as [name, value]}
-          <span class="muted">{name}:</span>
-          <span class="badge" class:ok={value === "ok"} class:bad={value !== "ok"}>{value}</span>
+  {:else if faultySubsystems.length}
+    <table class="faults-table">
+      <thead>
+        <tr><th>Subsystem</th><th>Reason</th></tr>
+      </thead>
+      <tbody>
+        {#each faultySubsystems as [name, status]}
+          <tr>
+            <td class="mono">{name}</td>
+            <td class="mono fault-reason">{status}</td>
+          </tr>
         {/each}
-      </div>
-    {/if}
-    <div class="row">
-      <strong>Fault mask:</strong>
-      <span class="mono">{status.faults !== undefined ? "0x" + status.faults.toString(16) : "n/a"}</span>
-      {#if status.faults !== undefined}
-        {#if status.faults !== 0}
-          <span class="badge bad">{(status.fault_names || []).join(", ")}</span>
-        {:else}
-          <span class="badge ok">None</span>
-        {/if}
-      {/if}
-    </div>
-    <details>
-      <summary class="muted">Raw status payload</summary>
-      <code>{status.payload_b64}</code>
-    </details>
+      </tbody>
+    </table>
+  {:else if $vehicle.faultNames.length}
+    <!-- No per-subsystem status in the payload: fall back to the decoded fault mask -->
+    <ul class="fault-list">
+      {#each $vehicle.faultNames as name}
+        <li><span class="badge bad">{cap(name)}</span></li>
+      {/each}
+    </ul>
+  {:else}
+    <p class="muted">No faults</p>
   {/if}
-  {#if $link.state === "connected"}
+</div>
+
+{#if $link.state === "connected"}
+  <div class="panel">
+    <h2>Flight controller</h2>
     <div class="row">
-      <button onclick={() => control(api.diagEnter)}>Enter bench</button>
+      <button onclick={() => control(api.diagEnter)}>Enter diagnostics</button>
       <label>
         State
         <select bind:value={target}>
-          {#each STATES as name, id}
-            <option value={id}>{cap(name)}</option>
+          {#each GROUND_STATES as state (state.id)}
+            <option value={state.id}>{cap(state.name)}</option>
           {/each}
         </select>
       </label>
       <button class="danger" onclick={jump}>Force state</button>
     </div>
-  {/if}
-</div>
+    {#if controlError}
+      <p class="error">{controlError}</p>
+    {/if}
+    {#if $vehicle.payloadB64}
+      <details>
+        <summary class="muted">Raw status payload</summary>
+        <code>{$vehicle.payloadB64}</code>
+      </details>
+    {/if}
+  </div>
+{/if}
 
-{#if ground && $link.state === "connected"}
+{#if $link.state === "connected" && $vehicle.paired !== null}
   <div class="panel">
     <h2>Radio link</h2>
     <div class="row">
-      <span class="badge" class:ok={ground.paired} class:bad={!ground.paired}>{ground.paired ? "Paired" : "Not paired"}</span>
-      <span class="muted">Radio {ground.radio}</span>
-      <span class="mono">Delivered {ground.delivered} | Failed {ground.failed} | Received {ground.received} | Lost {ground.lost} | Retransmits {ground.retransmits}</span>
+      <span class="badge {$vehicle.paired ? 'ok' : 'bad'}">{$vehicle.paired ? "Paired" : "Not paired"}</span>
+      <span class="muted">Radio {$vehicle.radio}</span>
+      <span class="mono">Delivered {$vehicle.delivered} | Failed {$vehicle.failed} | Received {$vehicle.received} | Lost {$vehicle.lost} | Retransmits {$vehicle.retransmits}</span>
     </div>
   </div>
 {/if}
@@ -141,14 +111,13 @@
 <div class="panel">
   <h2>Telemetry</h2>
   <div class="row">
-    <span class="badge" class:ok={$stream.sources.length}>{$stream.sources.length ? "Subscribed" : "Not subscribed"}</span>
+    <span class="badge {$stream.sources.length ? 'ok' : ''}">{$stream.sources.length ? "Subscribed" : "Not subscribed"}</span>
     <span class="mono">
       Frames {$stream.stats.frames} | {$stream.stats.samplesPerSecond} samples/s | Dropped frames {$stream.stats.dropped}
     </span>
     {#if $stream.stats.lastFrameAt}
       <span class="muted">Last at {new Date($stream.stats.lastFrameAt).toLocaleTimeString()}</span>
     {/if}
-    <button onclick={() => ontelemetry()}>Open telemetry</button>
   </div>
 </div>
 
@@ -175,3 +144,29 @@
     </table>
   {/if}
 </div>
+
+<style>
+  .faults-table {
+    table-layout: fixed;
+  }
+
+  .faults-table th:first-child,
+  .faults-table td:first-child {
+    width: 20%;
+  }
+
+  .fault-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  /* Exact DeviceStatus reason */
+  .fault-reason {
+    color: var(--bad);
+    overflow-wrap: anywhere;
+  }
+</style>

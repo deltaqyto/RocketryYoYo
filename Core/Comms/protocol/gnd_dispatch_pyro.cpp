@@ -34,11 +34,11 @@ namespace gnd {
             bool ok = false;
 
             if (frame.payload[0] == 0) {
-                // Enter from Bench only
-                ok = active == fsm::StateId::kBench && fsm::force(fsm::StateId::kPyroTest);
+                // Enter from diagnostics only
+                ok = active == fsm::StateId::kDiagnostics && fsm::force(fsm::StateId::kPyroTest);
             } else {
-                // Leave back to Bench
-                ok = active == fsm::StateId::kPyroTest && fsm::force(fsm::StateId::kBench);
+                // Leave back to diagnostics
+                ok = active == fsm::StateId::kPyroTest && fsm::force(fsm::StateId::kDiagnostics);
             }
 
             if (!ok) {

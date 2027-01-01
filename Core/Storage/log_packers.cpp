@@ -154,3 +154,12 @@ flightlog::CalibrationRun flightlog::pack(const calibration::Run& run) {
 
     return packet;
 }
+
+flightlog::FinCommand flightlog::pack(const rollprogram::Command& command) {
+    FinCommand packet = {};
+
+    packet.id = command.id;
+    packet.angle_deg = command.angle_deg;
+
+    return packet;
+}

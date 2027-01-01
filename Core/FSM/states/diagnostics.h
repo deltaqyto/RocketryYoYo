@@ -1,6 +1,6 @@
 /**
- * @file bench.h
- * @brief Bench calibration state
+ * @file diagnostics.h
+ * @brief Diagnostics state
  */
 #pragma once
 
@@ -9,7 +9,7 @@
 namespace fsm::states {
 
     /// State for running calibrations. Do not enter in flight
-    class Bench : public StateBase {
+    class Diagnostics : public StateBase {
     public:
         void entry(const clock::Tick& tick) override;
 

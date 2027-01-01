@@ -13,6 +13,7 @@
 #include "config_access.h"
 #include "device_modes.h"
 #include "feed_logger.h"
+#include "fin_control.h"
 #include "flight.h"
 #include "fsm.h"
 #include "gnd_bridge.h"
@@ -30,6 +31,7 @@
 #include "pyro.h"
 #include "pyro_control.h"
 #include "radio_link.h"
+#include "roll_program.h"
 #include "sensing.h"
 #include "servo.h"
 #include "state_feed_logger.h"
@@ -150,7 +152,8 @@ namespace {
         static flightlog::FeedLogger<Gps::SampleFeed> gps_log(hardware::gps().samples());
         static flightlog::FeedLogger<Gps::PpsFeed> pps_log(hardware::gps().ppsEdges());
         static flightlog::FeedLogger<VoltageSense::SampleFeed> battery_log(hardware::voltageSense().samples());
-        static flightlog::FeedLogger<Servo::SampleFeed> servo_log(hardware::servo().samples());
+        static flightlog::FeedLogger<Servo::SampleFeed> servo_log(fincontrol::samples());
+        static flightlog::FeedLogger<rollprogram::CommandFeed> roll_log(rollprogram::commands());
 
         static flightlog::StatusLogger status_log(kLoggedDevices);
         static flightlog::StateFeedLogger<fsm::EntryFeed> fsm_log(fsm::entries());
@@ -158,7 +161,7 @@ namespace {
         static flightlog::CalibrationLogger calibration_log;
         static flightlog::StateFeedLogger<fsm::flight::PadRunFeed> calibration_run_log(fsm::flight::padRuns());
 
-        flightlog::Logger* const loggers[] = {&status_log, &fsm_log, &pyro_log, &calibration_log, &calibration_run_log, &imu_log, &time_fit_log, &magnetometer_log, &barometer_log, &gps_log, &pps_log, &battery_log, &servo_log};
+        flightlog::Logger* const loggers[] = {&status_log, &fsm_log, &pyro_log, &calibration_log, &calibration_run_log, &imu_log, &time_fit_log, &magnetometer_log, &barometer_log, &gps_log, &pps_log, &battery_log, &servo_log, &roll_log};
 
         for (flightlog::Logger* logger : loggers) {
             if (!logging::add(*logger)) {
@@ -188,7 +191,7 @@ void app_setup(void) {
     }
 
     // Calibration leaves for Error by itself while a record is missing
-    fsm::start(fsm::flight::requiredStarted() && services_started ? fsm::StateId::kCalibration : fsm::StateId::kError);
+    fsm::start(fsm::flight::requiredStarted() && services_started ? fsm::StateId::kPadCalibration : fsm::StateId::kError);
 
     calibration::runner::begin();
 
@@ -218,7 +221,9 @@ void app_loop(void) {
 
     calibration::runner::update(tick);
     sensing::update(tick);
+    fincontrol::update(tick);
     navigation::update(tick);
+    rollprogram::update(tick);
     fsm::update(tick);
 
     gnd::update(tick);

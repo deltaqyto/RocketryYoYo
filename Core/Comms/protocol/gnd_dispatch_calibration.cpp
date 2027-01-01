@@ -22,7 +22,7 @@ namespace gnd {
             constexpr uint8_t kInputPadTemperature = 0;
 
             bool inDiagnostic() {
-                return fsm::active() == fsm::StateId::kBench;
+                return fsm::active() == fsm::StateId::kDiagnostics;
             }
 
             /// Map a runner refusal (null when accepted) to ok/refused
@@ -186,10 +186,10 @@ namespace gnd {
         }
 
         void handleDiagEnter(uint16_t id) {
-            // bench::enter() itself only moves the FSM from kCalibration or kError
+            // bench::enter() itself only moves the FSM from kPadCalibration, kArmed or kError
             const fsm::StateId active = fsm::active();
 
-            if ((active != fsm::StateId::kCalibration && active != fsm::StateId::kError) || !calibration::bench::enter()) {
+            if ((active != fsm::StateId::kPadCalibration && active != fsm::StateId::kArmed && active != fsm::StateId::kError) || !calibration::bench::enter()) {
                 refuse(CommandCode::kDiagEnter, id, RefusalCode::kStateNotPermitted);
                 return;
             }

@@ -10,7 +10,7 @@
 
 namespace fsm::states {
 
-    /// Arm to fire one pyro within a timeout, then exits to bench mode
+    /// Arm to fire one pyro within a timeout, then exits to diagnostics
     class PyroTest : public StateBase {
     public:
         void entry(const clock::Tick& tick) override;

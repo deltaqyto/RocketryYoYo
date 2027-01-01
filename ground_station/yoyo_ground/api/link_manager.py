@@ -20,7 +20,7 @@ from ..device.board import (
 )
 from .decoders import decode_calib_progress, decode_event
 from ..device.link import UsbSerialTransport
-from ..wire import catalogue, corrections
+from ..wire import catalogue, corrections, derived
 from ..wire.protocol import (
     ENUM_LAYOUT_ID,
     PROTOCOL_VERSION,
@@ -83,6 +83,9 @@ class LinkManager:
         self._clients: set[WebSocket] = set()
         self._lock = asyncio.Lock()
         self.corrections = corrections.CorrectionCache()
+        self.derived = derived.DerivedFilters()
+        self._fin_angle: Optional[corrections.FinAngle] = None
+        self._fin_angle_gen = -1
         self._telemetry_seq = 0
         self._catalogue_hash: Optional[int] = None  # last seen flightlog catalogue hash
         self._calibrating = False  # records are about to change, so none are fetched
@@ -107,6 +110,8 @@ class LinkManager:
         self._catalogue_hash = None
         self._calibrating = False
         self.corrections.clear()
+        # Filter state belongs to one subscription.
+        self.derived.reset()
 
     def _on_linked(self) -> None:
         # HELLO carries no board identity, so every handshake is treated as a different board
@@ -321,6 +326,19 @@ class LinkManager:
         for note in decoded.errors:
             log.warning("Telemetry frame: %s", note)
         corrections.apply(decoded.records, self.corrections)
+
+        servo_map = self.corrections.get(corrections.RECORD_SERVO_MAP)
+        if servo_map is None:
+            servo_map = corrections.UNITY_SERVO_MAP
+
+        if (self._fin_angle is None or self._fin_angle_gen != self.corrections.generation or self._fin_angle.servo_map is not servo_map):
+            self._fin_angle = corrections.FinAngle(servo_map)
+            self._fin_angle_gen = self.corrections.generation
+        for record in decoded.records:
+            if record["type"] == 9:  # ServoSample - convert it back into fin angle before presenting
+                record["fin_deg"] = self._fin_angle.update(record["feedback"])
+
+        derived_entries = self.derived.process(decoded.records)
         self._telemetry_seq += 1
         loop.create_task(
             self.broadcast(
@@ -332,6 +350,7 @@ class LinkManager:
                     "calibrated": corrections.frame_calibrated(decoded.records, self.corrections),
                     "uncalibrated": corrections.uncalibrated_types(decoded.records, self.corrections),
                     "records": decoded.records,
+                    "derived": derived_entries,
                 }
             )
         )

@@ -4,6 +4,7 @@
  */
 #pragma once
 
+#include "coning_detector.h"
 #include "detectors/apogee_detector.h"
 #include "flight.h"
 #include "state_base.h"
@@ -28,6 +29,7 @@ namespace fsm::states {
     private:
         flight::StepReader steps_;
         detectors::Apogee apogee_;
+        science::coning::Coning coning_;
     };
 
 } // namespace fsm::states

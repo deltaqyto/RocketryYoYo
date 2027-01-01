@@ -333,39 +333,3 @@ class BoardClient:
         self._deferred.clear()
         if self._pending is not None and not self._pending.done():
             self._pending.set_exception(error)
-
-
-# Convenience builders for the commands the server exposes.
-# Payload layouts mirror the parameter notes in gnd_frame.h
-
-
-def payload_status_get() -> bytes:
-    return b""
-
-
-def payload_calib_start(procedure_id: int) -> bytes:
-    return struct.pack("<B", procedure_id)
-
-
-def payload_calib_record(record_id: int) -> bytes:
-    return struct.pack("<H", record_id)
-
-
-def payload_fsm_jump(target_state_id: int) -> bytes:
-    return struct.pack("<B", target_state_id)
-
-
-def payload_config_set(record_id: int, version: int, source: int, data: bytes) -> bytes:
-    return struct.pack("<HBBH", record_id, version, source, len(data)) + data
-
-
-def payload_pyro_test_mode(enter: bool) -> bytes:
-    return struct.pack("<B", 0 if enter else 1)
-
-
-def payload_pyro_fire(charge_id: int, token: bytes) -> bytes:
-    return struct.pack("<B", charge_id) + token
-
-
-def payload_log_wipe(token: bytes) -> bytes:
-    return token

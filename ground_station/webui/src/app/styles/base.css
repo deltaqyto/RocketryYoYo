@@ -11,9 +11,7 @@ body {
 }
 
 #app {
-  max-width: 980px;
-  margin: 0 auto;
-  padding: 1rem;
+  min-height: 100vh;
 }
 
 h1 {

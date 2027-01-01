@@ -1,6 +1,6 @@
 /**
- * @file calibration.h
- * @brief Calibration state
+ * @file pad_calibration.h
+ * @brief Pad calibration state
  */
 #pragma once
 
@@ -9,7 +9,7 @@
 
 namespace fsm::states {
 
-    class Calibration : public StateBase {
+    class PadCalibration : public StateBase {
     public:
         /// Exit::code
         enum ExitCode : uint8_t {

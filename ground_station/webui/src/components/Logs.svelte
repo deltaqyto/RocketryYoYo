@@ -1,7 +1,8 @@
 <script>
   import { onMount } from "svelte";
   import { api } from "../lib/api.js";
-  import { download, link, events, latestSeq } from "../lib/stores.js";
+  import { cap } from "../lib/format.js";
+  import { download, link, events, latestSeq, findCompletion } from "../lib/stores.js";
   import LogViewer from "./logs/LogViewer.svelte";
 
   // Typed out by the operator; only the board validates it
@@ -19,9 +20,7 @@
 
   function checkWipe(list) {
     if (!wiping) return;
-    const done = list.find(
-      (e) => e.seq > seqAtWipe && e.kind === "event" && e.code === 5 && e.completed_command === "log.wipe"
-    );
+    const done = findCompletion(list, seqAtWipe, "log.wipe");
     if (done) wiping = false;
   }
 
@@ -62,7 +61,7 @@
       <button onclick={() => run(api.downloadStart)} disabled={$link.state !== "connected" || wiping}>Download log</button>
     {/if}
     {#if $download.state !== "idle"}
-      <span class="badge" class:ok={$download.state === "done"} class:warn={$download.state === "waiting"} class:bad={$download.state === "failed"}>
+      <span class="badge {$download.state === 'done' ? 'ok' : ''} {$download.state === 'waiting' ? 'warn' : ''} {$download.state === 'failed' ? 'bad' : ''}">
         {$download.state}
       </span>
       <span class="mono">
@@ -106,7 +105,7 @@
         {#each recent as e (e.seq)}
           <tr>
             <td class="mono">{e.at || ""}</td>
-            <td class="muted">{e.kind ? e.kind.charAt(0).toUpperCase() + e.kind.slice(1) : ""}</td>
+            <td class="muted">{cap(e.kind)}</td>
             <td class="mono">
               {e.name ? `${e.name}${e.code !== undefined ? ` (${e.code})` : ""}` : e.code !== undefined ? `Code ${e.code}` : JSON.stringify(e)}
               {e.detail || ""}

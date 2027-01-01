@@ -1,7 +1,3 @@
-/**
- * @file recording.js
- * @brief Decoded records collected into a ring per record type
- */
 import { DEFAULT_CAPACITY, RingSeries } from "./series.js";
 
 // Columns buffered for each record type, read out of a decoded record
@@ -30,6 +26,7 @@ const FIELDS = {
   9: {
     current: (r) => r.current_a,
     feedback: (r) => r.feedback,
+    fin: (r) => r.fin_deg,
   },
   10: {
     ax: (r) => r.accel_mps2[0],
@@ -44,7 +41,15 @@ const FIELDS = {
     rate: (r) => r.rate_ppm,
     residual: (r) => r.residual_ns,
   },
+  16: {
+    angle: (r) => r.angle_deg,
+  },
 };
+
+/// Key under which a derived series lives in the series Map
+export function derivedKey(type, windowS) {
+  return `derived:${type}:${windowS}s`;
+}
 
 /// A RingSeries per record type, filled from decoded records
 export class Recording {
@@ -72,8 +77,28 @@ export class Recording {
     }
   }
 
+  /// Add one derived moving average entry, values keyed by SI field name and null for non-finite
+  addDerived(entry) {
+    const key = derivedKey(entry.source, entry.window_s);
+    let series = this.series.get(key);
+    if (!series) {
+      series = new RingSeries(Object.keys(entry.values), this.capacity);
+      this.series.set(key, series);
+    }
+    // Null values must stay NaN rather than become zero in the Float32Array
+    const row = series.names.map((name) => entry.values[name] ?? NaN);
+    if (series.push(entry.t_us, row) && entry.t_us > this.latestUs) {
+      this.latestUs = entry.t_us;
+    }
+  }
+
   get(type) {
     return this.series.get(type) || null;
+  }
+
+  /// Ring for one derived stream, or null before its first entry
+  getDerived(type, windowS) {
+    return this.series.get(derivedKey(type, windowS)) || null;
   }
 
   /// Rows lost to full rings

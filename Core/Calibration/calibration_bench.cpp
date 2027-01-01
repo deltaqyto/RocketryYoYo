@@ -73,26 +73,20 @@ namespace {
 bool calibration::bench::enter() {
     const fsm::StateId active = fsm::active();
 
-    // Neither state has armed anything, and an uncalibrated board waits in kError
-    if (active != fsm::StateId::kCalibration && active != fsm::StateId::kError) {
+    // No state here has armed anything, and an uncalibrated board waits in kError
+    if (active != fsm::StateId::kPadCalibration && active != fsm::StateId::kArmed && active != fsm::StateId::kError) {
         return false;
     }
 
-    return fsm::force(fsm::StateId::kBench);
+    return fsm::force(fsm::StateId::kDiagnostics);
 }
 
 void calibration::bench::attach() {
     // For safety, turn off the pyros
-    hardware::pyro().detach();
+    hardware::pyro().disarm();
 
     g_shown_state = runner::status().state;
     showState(g_shown_state);
-}
-
-void calibration::bench::detach() {
-    if (!hardware::pyro().attach()) {
-        hardware::reportFault(hardware::Subsystem::kPyro);
-    }
 }
 
 void calibration::bench::update() {

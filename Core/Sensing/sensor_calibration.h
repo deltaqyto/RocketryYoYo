@@ -74,13 +74,14 @@ namespace calibration {
         float offset_v = 0.0f;
     };
 
-    /// Potentiometer fraction vs servo travel, bidirectional
+    /// Potentiometer fraction vs servo angle in degrees, bidirectional. Includes the gain and offset converting servo degrees into fin degrees
     struct ServoMap {
         static constexpr config::RecordId kId = config::RecordId::kServoMap;
-        static constexpr uint8_t kVersion = 1;
+        static constexpr uint8_t kVersion = 2;
 
         static constexpr uint8_t kPoints = 17;
 
+        /// Servo angles
         float angle_deg[kPoints] = {};
 
         /// Midway between the two sweeps
@@ -88,6 +89,17 @@ namespace calibration {
 
         /// (falling sweep - rising sweep) / 2. Signed
         float half_width[kPoints] = {};
+
+        // TODO: Tune this value
+        /// Movement of the feedback fraction that flips the tracked travel direction
+        float direction_deadband = 0.02f;
+
+        // TODO: Tune this value
+        /// Fin degrees per servo degree through the linkage and gearing
+        float fin_per_servo_deg = 1.0f;
+
+        /// Fin degrees at zero servo degrees
+        float fin_offset_deg = 0.0f;
     };
 
     /// Rotation carrying the IMU's corrected axes onto its nominal mounting. Applied to the accelerometer and gyroscope alike
@@ -112,6 +124,14 @@ namespace calibration {
         static constexpr uint8_t kVersion = 1;
 
         float zero_a = 0.0f;
+    };
+
+    /// Servo commanded position applied when armed.
+    struct ServoDefault {
+        static constexpr config::RecordId kId = config::RecordId::kServoDefault;
+        static constexpr uint8_t kVersion = 1;
+
+        float angle_deg = 90.0f;
     };
 
     /// Angle for a potentiometer fraction. Rising -> angle is increasing
@@ -141,6 +161,6 @@ namespace calibration {
         bool temperature_supplied;
     };
 
-    static_assert(std::is_trivially_copyable<Accel>::value && std::is_trivially_copyable<GyroThermal>::value && std::is_trivially_copyable<GyroScale>::value && std::is_trivially_copyable<Field>::value && std::is_trivially_copyable<Battery>::value && std::is_trivially_copyable<ServoMap>::value && std::is_trivially_copyable<ImuAlignment>::value && std::is_trivially_copyable<FieldAlignment>::value && std::is_trivially_copyable<ServoCurrentZero>::value && std::is_trivially_copyable<Run>::value, "Records are stored as their bytes");
+    static_assert(std::is_trivially_copyable<Accel>::value && std::is_trivially_copyable<GyroThermal>::value && std::is_trivially_copyable<GyroScale>::value && std::is_trivially_copyable<Field>::value && std::is_trivially_copyable<Battery>::value && std::is_trivially_copyable<ServoMap>::value && std::is_trivially_copyable<ImuAlignment>::value && std::is_trivially_copyable<FieldAlignment>::value && std::is_trivially_copyable<ServoCurrentZero>::value && std::is_trivially_copyable<ServoDefault>::value && std::is_trivially_copyable<Run>::value, "Records are stored as their bytes");
 
 } // namespace calibration

@@ -57,10 +57,11 @@ std::optional<fsm::Exit> fsm::states::PyroTest::next(const clock::Tick& tick) {
         // Stay until it is done firing
         return std::nullopt;
     }
-    // If timeout has elapsed/has fired, exit to bench
+    // If timeout has elapsed/has fired, exit to diagnostics
     if (fired_ || tick.now_ticks - entered_ticks_ > kNoFireTicks) {
-        hardware::pyro().detach();
-        return Exit{StateId::kBench};
+        // Arming is state-local, so disarming on exit is the safety gate
+        hardware::pyro().disarm();
+        return Exit{StateId::kDiagnostics};
     }
 
     return std::nullopt;

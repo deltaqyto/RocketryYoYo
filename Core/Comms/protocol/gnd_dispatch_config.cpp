@@ -63,7 +63,7 @@ namespace gnd {
             // Layout: u16 record id, u8 version, u8 source, u16 byte count, then the bytes
             constexpr uint16_t kSetHeaderBytes = 6;
 
-            if (fsm::active() != fsm::StateId::kBench) {
+            if (fsm::active() != fsm::StateId::kDiagnostics) {
                 refuse(CommandCode::kConfigSet, id, RefusalCode::kStateNotPermitted);
                 return;
             }

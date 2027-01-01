@@ -3,7 +3,9 @@
   import { api, openEventSocket } from "../lib/api.js";
   import { calibProgress, download, link, pushEvent } from "../lib/stores.js";
   import { ingest, startTelemetry } from "../lib/telemetry/live.js";
-  import LinkBar from "../components/LinkBar.svelte";
+  import { startStatusPolling } from "../lib/status.js";
+  import TopBar from "../components/TopBar.svelte";
+  import Sidebar from "../components/Sidebar.svelte";
   import Dashboard from "../components/Dashboard.svelte";
   import Telemetry from "../components/Telemetry.svelte";
   import Calibration from "../components/Calibration.svelte";
@@ -12,16 +14,7 @@
   import PyroTest from "../components/PyroTest.svelte";
   import Flash from "../components/Flash.svelte";
 
-  const tabs = [
-    ["dashboard", "Dashboard"],
-    ["telemetry", "Telemetry"],
-    ["calibration", "Calibration"],
-    ["config", "Config"],
-    ["logs", "Logs"],
-    ["pyro", "Pyro Test"],
-    ["flash", "Firmware"],
-  ];
-  let active = $state("dashboard");
+  let page = $state("dashboard");
 
   onMount(() => {
     // Prime the link state, then keep it live over the WebSocket
@@ -41,30 +34,32 @@
         pushEvent(message);
       }
     });
+    startStatusPolling();
   });
 </script>
 
-<h1>YoYo Ground Station</h1>
-<LinkBar />
+<div class="shell">
+  <div class="top">
+    <TopBar active={page} onNavigate={(id) => (page = id)} />
+  </div>
 
-<nav class="tabs">
-  {#each tabs as [id, label]}
-    <button class:active={active === id} onclick={() => (active = id)}>{label}</button>
-  {/each}
-</nav>
+  <Sidebar />
 
-{#if active === "dashboard"}
-  <Dashboard ontelemetry={() => (active = "telemetry")} />
-{:else if active === "telemetry"}
-  <Telemetry />
-{:else if active === "calibration"}
-  <Calibration />
-{:else if active === "config"}
-  <ConfigPanel />
-{:else if active === "logs"}
-  <Logs />
-{:else if active === "pyro"}
-  <PyroTest />
-{:else if active === "flash"}
-  <Flash />
-{/if}
+  <main class="main">
+    {#if page === "dashboard"}
+      <Dashboard />
+    {:else if page === "telemetry"}
+      <Telemetry />
+    {:else if page === "calibration"}
+      <Calibration />
+    {:else if page === "config"}
+      <ConfigPanel />
+    {:else if page === "logs"}
+      <Logs />
+    {:else if page === "pyro"}
+      <PyroTest />
+    {:else if page === "flash"}
+      <Flash />
+    {/if}
+  </main>
+</div>

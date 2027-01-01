@@ -1,7 +1,7 @@
 <script>
   import { onMount, onDestroy } from "svelte";
   import { api, hexToBase64, base64ToHex } from "../lib/api.js";
-  import { link, events, latestSeq } from "../lib/stores.js";
+  import { link, events, latestSeq, findCompletion } from "../lib/stores.js";
 
   let recordId = $state(0);
   let record = $state.raw(null); // {record_id, version, length, source, crc, data_b64}
@@ -22,9 +22,7 @@
 
   function checkCompletion(list) {
     if (!pendingSet) return;
-    const completion = list.find(
-      (e) => e.seq > seqAtSet && e.kind === "event" && e.code === 5 && e.completed_command === "config.set"
-    );
+    const completion = findCompletion(list, seqAtSet, "config.set");
     if (!completion) return;
     pendingSet = false;
     if (completion.status === "refused") {

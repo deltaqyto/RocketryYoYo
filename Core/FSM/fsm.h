@@ -17,7 +17,7 @@ namespace fsm {
 
     /// In flight order
     enum class StateId : uint8_t {
-        kCalibration,
+        kPadCalibration,
         kArmed,
         kBoost,
         kBurnout,
@@ -30,7 +30,7 @@ namespace fsm {
         kError,
 
         // Special states
-        kBench, ///< Calibration procedures
+        kDiagnostics, ///< Calibration procedures
         kPyroTest, ///< One-shot pyro fire
 
         kCount,

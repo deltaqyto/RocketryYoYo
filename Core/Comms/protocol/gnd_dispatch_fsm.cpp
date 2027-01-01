@@ -4,7 +4,6 @@
  */
 #include "gnd_dispatch_detail.h"
 
-#include "calibration_bench.h"
 #include "fsm.h"
 #include "logging.h"
 
@@ -34,11 +33,6 @@ namespace gnd {
             if (target == fsm::StateId::kLanded && logging::store().wiping()) {
                 refuse(CommandCode::kFsmJump, id, RefusalCode::kBusy);
                 return;
-            }
-
-            // Make sure to detach on a forced transition
-            if (fsm::active() == fsm::StateId::kBench && target != fsm::StateId::kBench) {
-                calibration::bench::detach();
             }
 
             fsm::force(target);
