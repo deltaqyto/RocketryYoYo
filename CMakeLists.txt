@@ -50,6 +50,7 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
+    Core/Actuation/fin_control.cpp
     Core/Calibration/calibration_bench.cpp
     Core/Calibration/calibration_runner.cpp
     Core/Calibration/calibration_set.cpp
@@ -112,6 +113,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Estimation/navigation.cpp
     Core/FSM/detectors/apogee_detector.cpp
     Core/FSM/detectors/burnout_detector.cpp
+    Core/FSM/detectors/coning_detector.cpp
     Core/FSM/detectors/landing_detector.cpp
     Core/FSM/detectors/launch_detector.cpp
     Core/FSM/detectors/main_altitude_detector.cpp
@@ -137,7 +139,6 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Math/math_utils.cpp
     Core/Modes/device_modes.cpp
     Core/Pyro/pyro_control.cpp
-    Core/Sensing/fin_angle.cpp
     Core/Sensing/sensing.cpp
     Core/Sensing/sensor_calibration.cpp
     Core/Sensing/time_fit.cpp
@@ -189,6 +190,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE ${BUILD_IDENTITY_CPP})
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
     Core
+    Core/Actuation
     Core/Calibration
     Core/Calibration/fits
     Core/Comms

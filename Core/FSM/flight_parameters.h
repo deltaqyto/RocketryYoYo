@@ -102,4 +102,30 @@ namespace fsm::flight {
     // Far below any descent under canopy
     inline constexpr float kLandingVerticalSpeedMps = 1.0f;
 
+    /// Coning
+
+    // TODO: Tune this value - placeholder hold, no cone metric yet to tune against
+    inline constexpr uint64_t kConingHoldTicks = clock::kTicksPerSecond / 2;
+
+    // TODO: Tune this value - Needs to lock for the first flight until Science Package 2 has finished its roll program
+    // Consider removal after tuning flights
+    /// Altitude above the pad before coning may be detected
+    inline constexpr float kConingAltitudeM = 300.0f;
+
+    // TODO: Tune this value
+    /// Minimum time from burnout before coning may be detected
+    inline constexpr uint64_t kConingBackstopTicks = 5ull * clock::kTicksPerSecond;
+
+    // TODO: Tune this value
+    /// Vertical speed magnitude below which the coning detector shuts itself down for good
+    inline constexpr float kConingLateVerticalSpeedMps = 10.0f;
+
+    // TODO: Tune this value
+    /// Window the low vertical speed must persist over before the coning detector latches off
+    inline constexpr uint64_t kConingLateHoldTicks = clock::kTicksPerSecond / 10;
+
+    // TODO: Replace with a real cone metric - rate magnitude alone is a placeholder and fires during commanded roll
+    /// Body-rate magnitude treated as coning
+    inline constexpr float kConingRateRps = 1.0f;
+
 } // namespace fsm::flight
